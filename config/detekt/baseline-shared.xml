@@ -1,0 +1,72 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:HevyCsvParser.kt$HevyCsvParser$title.isBlank() || exerciseTitle.isBlank() || startedAt == null || endedAt == null || setIndex == null</ID>
+    <ID>ComplexCondition:HevyCsvParser.kt$HevyCsvParser$weight == InvalidNumber || distanceKm == InvalidNumber || durationSeconds == InvalidNumber || reps != null &amp;&amp; reps &lt; 0</ID>
+    <ID>CyclomaticComplexMethod:HevyCsvParser.kt$HevyCsvParser$fun parse( csv: String, timeZone: TimeZone = TimeZone.currentSystemDefault(), ): HevyImportData</ID>
+    <ID>DestructuringDeclarationWithTooManyEntries:HevyCsvParser.kt$HevyCsvParser$val (day, monthName, year, hour, minute) = match.destructured</ID>
+    <ID>LargeClass:BuiltInExerciseDatabase.kt$BuiltInExerciseDatabase</ID>
+    <ID>LongMethod:DevDataSeeder.kt$DevDataSeeder$private suspend fun seedFakeSessions()</ID>
+    <ID>LongMethod:HevyCsvParser.kt$HevyCsvParser$fun parse( csv: String, timeZone: TimeZone = TimeZone.currentSystemDefault(), ): HevyImportData</ID>
+    <ID>LongMethod:StreakCalculator.kt$StreakCalculator$fun calculateWeekly( sessions: List&lt;WorkoutSession&gt;, today: LocalDate, timeZone: TimeZone, firstDayOfWeek: FirstDayOfWeek, weeklyGoal: Int, ): StreakResult</ID>
+    <ID>LongParameterList:UseCaseContainers.kt$SessionUseCases$( val start: StartSessionUseCase, val logSet: LogSetUseCase, val complete: CompleteSessionUseCase, val getActive: GetActiveSessionUseCase, val getById: GetSessionByIdUseCase, val observeActive: ObserveActiveSessionUseCase, val getHistory: GetHistoryUseCase, val delete: DeleteSessionUseCase, val updateNotes: UpdateExerciseNotesUseCase, val update: UpdateSessionUseCase, )</ID>
+    <ID>MagicNumber:AndroidWorkoutReminderScheduler.kt$AndroidWorkoutReminderScheduler$7</ID>
+    <ID>MagicNumber:DevDataSeeder.kt$DevDataSeeder$0.25</ID>
+    <ID>MagicNumber:DevDataSeeder.kt$DevDataSeeder$0.5</ID>
+    <ID>MagicNumber:DevDataSeeder.kt$DevDataSeeder$45</ID>
+    <ID>MagicNumber:DevDataSeeder.kt$DevDataSeeder$5</ID>
+    <ID>MagicNumber:DevDataSeeder.kt$DevDataSeeder$51</ID>
+    <ID>MagicNumber:DevDataSeeder.kt$DevDataSeeder$52.0</ID>
+    <ID>MagicNumber:DevDataSeeder.kt$DevDataSeeder$6</ID>
+    <ID>MagicNumber:DevDataSeeder.kt$DevDataSeeder$60</ID>
+    <ID>MagicNumber:DevDataSeeder.kt$DevDataSeeder$7</ID>
+    <ID>MagicNumber:HapticManager.android.kt$HapticManager$10</ID>
+    <ID>MagicNumber:HapticManager.android.kt$HapticManager$20</ID>
+    <ID>MagicNumber:HapticManager.android.kt$HapticManager$40</ID>
+    <ID>MagicNumber:HapticManager.android.kt$HapticManager$50</ID>
+    <ID>MagicNumber:HevyCsvExporter.kt$HevyCsvExporter$10.0</ID>
+    <ID>MagicNumber:HevyCsvExporter.kt$HevyCsvExporter$1_000.0</ID>
+    <ID>MagicNumber:HevyCsvParser.kt$HevyCsvParser$10.0</ID>
+    <ID>MagicNumber:HevyCsvParser.kt$HevyCsvParser$1_000.0</ID>
+    <ID>MagicNumber:IosTimerServiceManager.kt$IosTimerServiceManager$250</ID>
+    <ID>MagicNumber:OneRepMaxCalculator.kt$OneRepMaxCalculator$0.10</ID>
+    <ID>MagicNumber:OneRepMaxCalculator.kt$OneRepMaxCalculator$100.0</ID>
+    <ID>MagicNumber:OneRepMaxCalculator.kt$OneRepMaxCalculator$101.3</ID>
+    <ID>MagicNumber:OneRepMaxCalculator.kt$OneRepMaxCalculator$2.67123</ID>
+    <ID>MagicNumber:OneRepMaxCalculator.kt$OneRepMaxCalculator$30.0</ID>
+    <ID>MagicNumber:OneRepMaxCalculator.kt$OneRepMaxCalculator$36.0</ID>
+    <ID>MagicNumber:OneRepMaxCalculator.kt$OneRepMaxCalculator$37</ID>
+    <ID>MagicNumber:PlateMathCalculator.kt$PlateMathCalculator$0.01</ID>
+    <ID>MagicNumber:PlateMathCalculator.kt$PlateMathCalculator$1.25</ID>
+    <ID>MagicNumber:PlateMathCalculator.kt$PlateMathCalculator$10.0</ID>
+    <ID>MagicNumber:PlateMathCalculator.kt$PlateMathCalculator$15.0</ID>
+    <ID>MagicNumber:PlateMathCalculator.kt$PlateMathCalculator$2.5</ID>
+    <ID>MagicNumber:PlateMathCalculator.kt$PlateMathCalculator$20.0</ID>
+    <ID>MagicNumber:PlateMathCalculator.kt$PlateMathCalculator$25.0</ID>
+    <ID>MagicNumber:PlateMathCalculator.kt$PlateMathCalculator$5.0</ID>
+    <ID>MagicNumber:RestTimerService.kt$RestTimerService$60</ID>
+    <ID>MagicNumber:RestTimerService.kt$RestTimerService$90_000L</ID>
+    <ID>MagicNumber:RestTimerService.kt$RestTimerService.&lt;no name provided&gt;$1000</ID>
+    <ID>MagicNumber:StreakCalculator.kt$StreakCalculator$3</ID>
+    <ID>MagicNumber:StreakCalculator.kt$StreakCalculator$4</ID>
+    <ID>MagicNumber:StreakCalculator.kt$StreakCalculator$5</ID>
+    <ID>MagicNumber:StreakCalculator.kt$StreakCalculator$6</ID>
+    <ID>MagicNumber:StreakCalculator.kt$StreakCalculator$7</ID>
+    <ID>MagicNumber:TimerClock.ios.kt$1_000_000.0</ID>
+    <ID>MagicNumber:TimerCountdown.kt$1000L</ID>
+    <ID>MagicNumber:UnitDisplay.kt$1_000_000</ID>
+    <ID>MagicNumber:WorkoutReminderScheduler.kt$23</ID>
+    <ID>MagicNumber:WorkoutReminderScheduler.kt$59</ID>
+    <ID>MaxLineLength:HevyCsvParserTest.kt$HevyCsvParserTest.Companion$const val HEADER = "\"title\",\"start_time\",\"end_time\",\"description\",\"exercise_title\",\"superset_id\",\"exercise_notes\",\"set_index\",\"set_type\",\"weight_kg\",\"reps\",\"distance_km\",\"duration_seconds\",\"rpe\"\n"</ID>
+    <ID>TooGenericExceptionCaught:AppDataRepositoryImpl.kt$AppDataRepositoryImpl$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:ResultExtensions.kt$error: Throwable</ID>
+    <ID>TooGenericExceptionCaught:ThemeValidator.kt$ThemeValidator$e: Exception</ID>
+    <ID>UnusedPrivateProperty:DevDataSeeder.kt$DevDataSeeder$private val planRepository: WorkoutPlanRepository</ID>
+    <ID>UnusedPrivateProperty:DevDataSeeder.kt$DevDataSeeder$private val templateRepository: WorkoutTemplateRepository</ID>
+    <ID>WildcardImport:BuiltInExerciseDatabase.kt$import app.kinetic.workout.domain.model.*</ID>
+    <ID>WildcardImport:DefaultPlansSeeder.kt$import app.kinetic.workout.domain.model.*</ID>
+    <ID>WildcardImport:DevDataSeeder.kt$import app.kinetic.workout.domain.model.*</ID>
+    <ID>WildcardImport:DevDataSeeder.kt$import app.kinetic.workout.domain.repository.*</ID>
+  </CurrentIssues>
+</SmellBaseline>

@@ -1,0 +1,337 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kinetic</string>
+
+    <!-- Common -->
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="delete">Delete</string>
+    <string name="error">Error</string>
+    <string name="close">Close</string>
+    <string name="validation_error">Validation error</string>
+    <string name="select">Select</string>
+    <string name="clear">Clear</string>
+    <string name="done">Done</string>
+    <string name="loading">Loading...</string>
+    <string name="optional">Optional</string>
+    <string name="free_workout">Free workout</string>
+    <string name="kinetic_user">Kinetic User</string>
+    <string name="focus">Focus: %1$s</string>
+    <string name="day_label">Day %1$d</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_workout">Workout</string>
+    <string name="nav_settings">Settings</string>
+    <string name="nav_data">Data</string>
+    <string name="mini_bar_tap_to_open">Open workout</string>
+    <string name="mini_bar_format">%1$s kg - %2$s sets</string>
+
+    <!-- Workout Planner -->
+    <string name="start_custom_workout">Start custom workout</string>
+    <string name="active_plan">Active plan</string>
+    <string name="switch_plan">Switch</string>
+    <string name="add_plan">Add plan</string>
+    <string name="edit_plan">Edit</string>
+    <string name="upcoming_workout">Upcoming workout</string>
+    <string name="start_workout">Start workout</string>
+    <string name="select_other">Select other</string>
+    <string name="no_plans_title">You have not selected a plan yet</string>
+    <string name="no_plans_desc_1">Pick one of the available plans or create</string>
+    <string name="no_plans_desc_2">your own to get started.</string>
+    <string name="create_plan">Create plan</string>
+    <string name="workouts_count">%1$d workouts</string>
+
+    <!-- Plan Editor -->
+    <string name="create_plan_title">Create plan</string>
+    <string name="edit_plan_title">Edit plan</string>
+    <string name="plan_info">Plan details</string>
+    <string name="plan_name_label">Plan name</string>
+    <string name="plan_name_placeholder">e.g. Hypertrophy Phase</string>
+    <string name="plan_description_label">Description</string>
+    <string name="plan_description_placeholder">Describe the plan goals and cadence</string>
+    <string name="plan_workouts_title">Workouts</string>
+    <string name="plan_reorder_hint">Hold to reorder</string>
+    <string name="plan_no_workouts">No workouts yet.</string>
+    <string name="plan_workout_summary_placeholder">Exercises to be added</string>
+    <string name="plan_add_workout">Add workout to plan</string>
+    <string name="plan_advanced_settings">Advanced settings</string>
+    <string name="plan_active_title">Active plan</string>
+    <string name="plan_active_desc">Set as your primary training cycle</string>
+    <string name="plan_delete">Delete plan</string>
+    <string name="delete_plan_title">Delete plan?</string>
+    <string name="delete_plan_text">This will permanently remove the plan and all its workout days. This cannot be undone.</string>
+
+    <!-- Active Workout -->
+    <string name="log_workout">Log workout</string>
+    <string name="discard">Discard</string>
+    <string name="finish">Finish</string>
+    <string name="duration">Duration</string>
+    <string name="volume">Volume</string>
+    <string name="sets">Sets</string>
+    <string name="rest_timer">Rest %1$s</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume</string>
+    <string name="workout_complete">Workout complete</string>
+    <string name="add_exercise_to_start">Add an exercise to start tracking</string>
+    <string name="add_exercise">Add exercise</string>
+    <string name="discard_workout_title">Discard workout?</string>
+    <string name="discard_workout_text">This will delete the current workout session and all progress. This cannot be undone.</string>
+    <string name="unable_to_load_workout">Unable to load workout right now.</string>
+    <string name="minimize_workout">Minimize workout</string>
+    <string name="start_cd">Start</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Kinetic</string>
+    <string name="profile">Profile</string>
+    <string name="account">Account</string>
+    <string name="preferences">Preferences</string>
+    <string name="theme">Theme</string>
+    <string name="theme_section">Theme</string>
+    <string name="edit_profile">Edit profile</string>
+    <string name="display_name">Display name</string>
+    <string name="unit_system">Unit system</string>
+    <string name="dark_mode">Dark mode</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+    <string name="metric_label">Metric (kg, cm)</string>
+    <string name="imperial_label">Imperial (lb, in)</string>
+    <string name="unable_to_load_settings">Unable to load settings right now.</string>
+    <string name="show_exercise_notes">Show exercise notes</string>
+    <string name="weekly_streak_goal">Weekly streak goal</string>
+    <string name="days_per_week_format">%1$d days/week</string>
+    <string name="development">Development</string>
+    <string name="seed_development_data">Seed development data</string>
+    <string name="seed_development_data_desc">Exercises, routines, plans, history</string>
+
+    <!-- Home -->
+    <string name="home_title">Home</string>
+    <string name="statistics">Statistics</string>
+    <string name="weekly">Weekly</string>
+    <string name="past_workouts">Past workouts</string>
+    <string name="no_workouts_yet">No workouts yet</string>
+    <string name="start_one">Start one from the Workout tab.</string>
+    <string name="unable_to_load_home">Unable to load home right now.</string>
+    <string name="weekly_streak_format">%1$d week streak</string>
+    <string name="weekly_attendance_format">%1$d/%2$d workouts this week</string>
+    <string name="avg_duration">Average duration</string>
+    <string name="performance_analytics">Performance analytics</string>
+    <string name="workout_history">Workout history</string>
+    <string name="view_all">View all</string>
+    <string name="all_exercises">All exercises</string>
+    <string name="no_analytics_yet">No analytics yet</string>
+
+    <!-- Statistics Widget -->
+    <string name="weekly_volume">Weekly volume</string>
+    <string name="workouts_label">Workouts</string>
+    <string name="streak_label">Streak</string>
+
+    <!-- History Card -->
+    <string name="history_duration">Duration</string>
+    <string name="history_volume">Volume</string>
+    <string name="history_sets">Sets</string>
+    <string name="history_exercises">Exercises</string>
+    <string name="history_prs">PRs</string>
+    <string name="history_dash">--</string>
+    <string name="history_zero_kg">0 kg</string>
+    <string name="history_unknown_month">?</string>
+    <string name="edit_workout_title">Edit workout</string>
+    <string name="workout_name_label">Workout name</string>
+    <string name="workout_notes_label">Workout notes</string>
+    <string name="edit_routine_title">Edit routine</string>
+    <string name="update">Update</string>
+    <string name="routine_name_placeholder">Routine name</string>
+    <string name="routine_notes_placeholder">Add routine notes here...</string>
+    <string name="target_sets_label">Sets</string>
+    <string name="expected_reps_label">Reps</string>
+    <string name="expected_rest_seconds_label">Rest (sec)</string>
+    <string name="rest_label">Rest</string>
+    <string name="expected_rest_format">Rest timer: %1$d sec</string>
+    <string name="expected_rest_picker_title">Expected rest</string>
+    <string name="minutes_label">min</string>
+    <string name="seconds_label">sec</string>
+    <string name="set_type_label">Type</string>
+    <string name="set_type_regular">Regular</string>
+    <string name="set_type_warmup">Warmup</string>
+    <string name="set_type_drop">Drop</string>
+    <string name="set_type_failure">Failure</string>
+    <string name="set_type_pr">PR</string>
+    <string name="exercises_title">Exercises</string>
+    <string name="exercises_count">%1$d exercises</string>
+    <string name="delete_workout_title">Delete workout?</string>
+    <string name="delete_workout_text">This will permanently remove the completed workout and all logged sets. This cannot be undone.</string>
+    <string name="history_month_1">Jan</string>
+    <string name="history_month_2">Feb</string>
+    <string name="history_month_3">Mar</string>
+    <string name="history_month_4">Apr</string>
+    <string name="history_month_5">May</string>
+    <string name="history_month_6">Jun</string>
+    <string name="history_month_7">Jul</string>
+    <string name="history_month_8">Aug</string>
+    <string name="history_month_9">Sep</string>
+    <string name="history_month_10">Oct</string>
+    <string name="history_month_11">Nov</string>
+    <string name="history_month_12">Dec</string>
+
+    <!-- Exercise Section -->
+    <string name="set_column">Set</string>
+    <string name="previous_column">Prev</string>
+    <string name="weight_column">Weight (%1$s)</string>
+    <string name="reps_column">Reps</string>
+    <string name="rpe_column">RPE</string>
+    <string name="swap_exercise_cd">Swap exercise</string>
+    <string name="add_exercise_cd">Add exercise</string>
+    <string name="set_complete_cd">Set complete</string>
+    <string name="mark_set_complete_cd">Mark set complete</string>
+    <string name="add_set">Add set</string>
+    <string name="strength_fallback">Strength</string>
+
+    <string name="exercise_notes_hint">Notes</string>
+    <string name="exercise_notes_cd">Exercise notes</string>
+    <string name="exercise_notes_last">Last: %1$s</string>
+
+    <!-- Exercise Picker Sheet -->
+    <string name="add_exercise_title">Add exercise</string>
+    <string name="search_exercises">Search exercises...</string>
+    <string name="clear_search">Clear search</string>
+    <string name="no_exercises_yet">No exercises yet</string>
+    <string name="no_exercises_matching">No exercises matching \"%1$s\"</string>
+    <string name="create_new_exercise">Create new exercise</string>
+
+    <!-- Create Exercise Sheet -->
+    <string name="create_exercise_title">Create exercise</string>
+    <string name="edit_exercise_title">Edit exercise</string>
+    <string name="exercise_name_label">Exercise name</string>
+    <string name="exercise_name_placeholder">e.g. Incline Bench Press</string>
+    <string name="exercise_description_label">Description</string>
+    <string name="exercise_description_placeholder">Optional notes about setup or technique</string>
+    <string name="default_rest_seconds_label">Default rest (seconds)</string>
+    <string name="category_label">Category</string>
+    <string name="equipment_label">Equipment</string>
+    <string name="primary_muscle_label">Primary muscle group</string>
+    <string name="secondary_muscle_label">Secondary muscle group</string>
+    <string name="mechanics_type_label">Mechanics type</string>
+    <string name="force_type_label">Force type</string>
+    <string name="exercise_name_required">Exercise name is required</string>
+    <string name="default_rest_seconds_invalid">Default rest must be a whole number of seconds</string>
+
+    <!-- Theme Preset Labels -->
+    <string name="theme_purple_haze">Purple Haze</string>
+    <string name="theme_ocean">Ocean</string>
+    <string name="theme_forest">Forest</string>
+    <string name="theme_crimson">Crimson</string>
+    <string name="theme_rose">Rose</string>
+    <string name="theme_custom">Custom</string>
+
+    <!-- Language Picker -->
+    <string name="language_title">Language</string>
+    <string name="language">Language</string>
+
+    <!-- Theme Mode -->
+    <string name="theme_mode">Theme mode</string>
+    <string name="theme_mode_light">Light</string>
+    <string name="theme_mode_dark">Dark</string>
+    <string name="theme_mode_amoled">AMOLED</string>
+
+    <!-- Guidance -->
+    <string name="rpe_guidance_title">What is RPE?</string>
+    <string name="rpe_guidance_desc">RPE (Rate of Perceived Exertion) measures how hard a set felt on a scale of 6 to 10.\n\n• 10: Maximum effort, 0 reps left\n• 9: 1 rep left in the tank\n• 8: 2 reps left in the tank\n• 7: 3 reps left\n• 6: 4+ reps left</string>
+    <string name="set_type_guidance_title">Set types</string>
+    <string name="set_type_guidance_desc">• Normal: Your standard working sets.\n• Warmup (W): Light sets to prepare the muscle. Not counted in total volume.\n• Failure (F): Set performed until no more reps were possible.\n• Drop (D): Set followed immediately by a lower weight set without rest.\n• PR: Personal Record attempt.</string>
+
+    <!-- Data Screen -->
+    <string name="data_title">Data</string>
+    <string name="total_volume">Total volume</string>
+    <string name="total_sets">Total sets</string>
+    <string name="total_workouts">Total workouts</string>
+    <string name="weekly_volume_trend">Weekly volume trend</string>
+    <string name="no_data_yet">No data yet</string>
+
+    <!-- Phase 2: Exercise Picker Redesign -->
+    <string name="filter_all">All</string>
+    <string name="filter_chest">Chest</string>
+    <string name="filter_back">Back</string>
+    <string name="filter_lats">Lats</string>
+    <string name="filter_shoulders">Shoulders</string>
+    <string name="filter_biceps">Biceps</string>
+    <string name="filter_triceps">Triceps</string>
+    <string name="filter_quads">Quads</string>
+    <string name="filter_hamstrings">Hamstrings</string>
+    <string name="filter_glutes">Glutes</string>
+    <string name="filter_calves">Calves</string>
+    <string name="filter_abs">Abs</string>
+    <string name="filter_full_body">Full body</string>
+    <string name="filter_adductors">Adductors</string>
+    <string name="filter_hip_flexors">Hip flexors</string>
+    <string name="filter_tibialis_anterior">Tibialis anterior</string>
+    <string name="no_exercises_found">No exercises found</string>
+
+    <!-- Phase 3: Exercise Stats Screen -->
+    <string name="exercise_stats">Exercise stats</string>
+    <string name="personal_record">Personal record</string>
+    <string name="total_sessions">Total sessions</string>
+    <string name="volume_history">Volume history</string>
+    <string name="session_history">Session history</string>
+    <string name="no_sessions_yet">No sessions recorded for this exercise</string>
+
+    <!-- Phase 4: Active Workout Overhaul -->
+    <string name="timer">Timer</string>
+    <string name="stopwatch">Stopwatch</string>
+    <string name="start_timer">Start</string>
+    <string name="pause_timer">Pause</string>
+    <string name="resume_timer">Resume</string>
+    <string name="stop_timer">Stop</string>
+    <string name="skip_timer">Skip</string>
+    <string name="rest_remaining">Rest: %1$s</string>
+    <string name="timer_settings">Timer settings</string>
+
+    <!-- Phase 5: Stats Bar -->
+    <string name="duration_label">Duration</string>
+    <string name="volume_label">Volume</string>
+    <string name="sets_label">Sets</string>
+
+    <!-- Phase 6: Workout History Redesign -->
+    <string name="edit_workout">Edit workout</string>
+    <string name="save_changes">Save changes</string>
+    <string name="delete_workout">Delete workout</string>
+    <string name="workout_date">Date: %1$s</string>
+    <string name="workout_duration">Duration: %1$s</string>
+
+    <!-- Phase 8: Settings Redesign -->
+    <string name="full_name">Full name</string>
+    <string name="date_of_birth">Date of birth</string>
+    <string name="weight_unit">Weight unit</string>
+    <string name="height_unit">Height unit</string>
+    <string name="appearance">Appearance</string>
+    <string name="accent_color">Accent color</string>
+    <string name="workout_reminders">Workout reminders</string>
+    <string name="workout_reminders_desc">Daily nudges to keep your streak</string>
+    <string name="default_rest_timer">Default rest timer</string>
+    <string name="default_rest_timer_desc">Time between sets</string>
+    <string name="data_management">Data management</string>
+    <string name="export_data">Export data</string>
+    <string name="export_data_desc">JSON / CSV format</string>
+    <string name="import_data">Import data</string>
+    <string name="import_data_desc">Restore backup</string>
+    <string name="clear_all_data">Clear all app data</string>
+    <string name="about">About</string>
+    <string name="version">Version</string>
+    <string name="build_date">Build date</string>
+    <string name="help_support">Help &amp; Support</string>
+    <string name="privacy_policy">Privacy Policy</string>
+    <string name="coming_soon">Coming soon</string>
+    <string name="clear_data_confirm_title">Clear all data?</string>
+    <string name="clear_data_confirm_text">This will permanently delete all workouts, exercises, and settings. This cannot be undone.</string>
+    <string name="rest_timer_seconds">%1$ds</string>
+
+    <!-- Phase 9: Workout Screen Fixes -->
+    <string name="add_new_workout">Add new workout</string>
+    <string name="plan_full">Plan is full (max 7 days)</string>
+    <string name="freeform_workout">Freeform workout</string>
+    <string name="edit">Edit</string>
+
+    <!-- Phase 10: Home Screen Fixes -->
+    <string name="minutes_format">%1$d min</string>
+    <string name="sets_format">%1$d sets</string>
+</resources>

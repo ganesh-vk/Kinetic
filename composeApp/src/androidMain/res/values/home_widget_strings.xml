@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_widget_label">Up next</string>
+    <string name="home_widget_description">Next workout and this week\'s progress</string>
+</resources>

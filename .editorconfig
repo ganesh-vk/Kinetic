@@ -1,0 +1,48 @@
+root = true
+
+[*]
+end_of_line = lf
+charset = utf-8
+trim_trailing_whitespace = true
+insert_final_newline = true
+indent_style = space
+indent_size = 4
+
+[*.kt]
+indent_size = 4
+ij_kotlin_imports_layout = *
+ij_kotlin_allow_trailing_comma = true
+ij_kotlin_allow_trailing_comma_on_call_site = true
+ij_kotlin_associate_extensions_on_top_level = true
+ij_kotlin_code_block_contents_new_line_after_lbrace = true
+ij_kotlin_comma_on_parameter_list = true
+ij_kotlin_comma_on_receiver_type = true
+ij_kotlin_comma_on_type_argument_list = true
+ij_kotlin_comma_on_type_parameter_list = true
+ij_kotlin_enum_constant_new_line_after_lbrace = true
+ij_kotlin_if_rparen_on_new_line = true
+ij_kotlin_import_nested_classes = false
+ij_kotlin_lbrace_on_next_line_for_functions = false
+ij_kotlin_max_line_length = 120
+ij_kotlin_method_annotation_new_line = true
+ij_kotlin_parameter_annotation_new_line = true
+ij_kotlin_property_annotation_new_line = true
+ij_kotlin_receiver_annotation_new_line = true
+ij_kotlin_type_annotation_new_line = true
+ij_kotlin_variable_annotation_new_line = true
+ij_kotlin_while_rparen_on_new_line = true
+ktlint_code_style = ktlint_official
+ktlint_function_signature_body_expression_wrapping = multiline
+ktlint_function_signature_rule_force_multiline_when_parameter_count_greater_or_equal_than = 8
+ktlint_ignore_back_ticked_identifier = false
+ktlint_imports_layout = *,java.**,javax.**,kotlin.**,^
+ktlint_max_line_length = 120
+
+[*.kts]
+indent_size = 4
+
+[*.{xml,gradle}]
+indent_size = 4
+
+[*.md]
+trim_trailing_whitespace = false
