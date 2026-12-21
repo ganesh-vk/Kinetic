@@ -1,6 +1,7 @@
 package app.kinetic.workout.assistant
 
 import app.kinetic.workout.assistant.agent.DefaultAssistantAgent
+import app.kinetic.workout.assistant.agent.assistantInstructions
 import app.kinetic.workout.assistant.agent.MAX_TOOL_ROUNDS
 import app.kinetic.workout.assistant.model.ChatModel
 import app.kinetic.workout.assistant.model.ModelEvent
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.put
 
 class AssistantAgentTest {
@@ -53,6 +55,15 @@ class AssistantAgentTest {
     private fun agent(model: ChatModel) = DefaultAssistantAgent(ModelResolver { AssistantOutcome.Success(model) }, tools, { "Weights are in kg." })
 
     private fun call(name: String, arguments: String = "{}") = ModelEvent.ToolCallDone(ToolCall("call-$name", name, arguments))
+
+    @Test
+    fun `only the last line of the instructions varies so the rest can be cached`() {
+        val metric = assistantInstructions(LocalDate(2026, 8, 12), "Weights are in kg.").lines()
+        val imperial = assistantInstructions(LocalDate(2026, 8, 13), "Weights are in lb.").lines()
+
+        assertEquals(metric.dropLast(1), imperial.dropLast(1))
+        assertEquals("Today is 2026-08-12. Weights are in kg.", metric.last())
+    }
 
     @Test
     fun `tool calls run in order and their results feed the next round`() = runTest {
