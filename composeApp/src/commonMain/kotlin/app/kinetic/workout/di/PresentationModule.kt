@@ -77,6 +77,9 @@ val presentationModule = module {
             planUseCases = get(),
             templateUseCases = get(),
             planTransferUseCases = get(),
+            userUseCases = get(),
+            progressionCoordinator = get(),
+            writeCoordinator = get(),
         )
     }
     factory {
