@@ -115,7 +115,7 @@ internal fun DomainError.toolError(action: String): String = toolError("Could no
  * Typed access to model-supplied arguments; invalid values throw [ToolArgumentException]. An explicit null counts as
  * omitted, because some models fill in every optional field. [path] says which nested object an error is about.
  */
-internal class ToolArgs(private val json: JsonObject, private val path: String = "") {
+internal class ToolArgs(val json: JsonObject, private val path: String = "") {
     fun fail(message: String): Nothing = throw ToolArgumentException(path + message)
 
     private fun value(name: String): JsonElement? = json[name]?.takeUnless { it is JsonNull }

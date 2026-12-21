@@ -34,7 +34,6 @@
     <ID>MagicNumber:ActivityHeatmap.kt$8</ID>
     <ID>MagicNumber:ActivityHeatmap.kt$9</ID>
     <ID>MagicNumber:AdvancedTrackingConversion.kt$AdvancedTrackingConversion$9.5</ID>
-    <ID>MagicNumber:BodyHeatScores.kt$0.5</ID>
     <ID>MagicNumber:BodyweightScreen.kt$0.01</ID>
     <ID>MagicNumber:BodyweightScreen.kt$0.05</ID>
     <ID>MagicNumber:BodyweightScreen.kt$100</ID>
@@ -322,7 +321,6 @@
     <ID>MaxLineLength:BodySvgPaths.kt$BodySvgPathData("""m 98.767451,159.21842 4.328909,-0.74637 2.88594,-1.89079 2.18934,-3.6323 c 0,0 0.29855,-5.5231 0.29855,-5.8714 0,-0.3483 -0.39806,-4.82649 -0.49758,-5.17479 -0.0995,-0.34831 -1.642,-4.37868 -1.79127,-4.57771 -0.14928,-0.19903 -2.13958,-2.58739 -2.43813,-2.78642 -0.29854,-0.19903 -2.83618,-1.44297 -2.83618,-1.44297 l -3.582549,-0.0498 -2.98546,1.39321 -4.82649,2.63716 c 0,0 -1.44297,1.94054 -1.59224,2.43812 -0.14927,0.49758 -1.79128,4.17964 -1.84103,4.42843 -0.0498,0.24879 -1.19419,3.83134 -1.34346,4.32891 -0.14927,0.49758 -0.49757,4.52795 -0.49757,4.77673 0,0.24879 2.28884,4.32892 2.28884,4.32892 l 2.78643,1.49273 6.21971,0.64684 z""")</ID>
     <ID>MaxLineLength:BodySvgPaths.kt$BodySvgPathData("""m 99.579611,183.89451 1.829559,-3.23692 c 0,0 0.84442,-1.68883 1.12589,-2.39251 0.28147,-0.70368 1.82956,-5.20723 1.82956,-5.20723 l 0.70368,-6.47385 0.28147,-2.3925 -1.12588,-2.67398 h -0.42221 -3.37766 l -2.673979,0.14073 -2.53324,0.14074 1.82956,2.11103 1.40736,3.09619 c 0,0 0.70368,2.95545 0.84441,3.5184 0.14074,0.56294 0.844419,5.20722 0.844419,5.20722 v 3.65913 z""")</ID>
     <ID>MaxLineLength:SettingsScreen.kt$"This will permanently delete your workouts, bodyweight history, custom/imported exercises, plans, and settings. Built-in exercises and default plans/templates will remain. This cannot be undone."</ID>
-    <ID>NestedBlockDepth:BodyHeatScores.kt$fun calculateBodyHeatScores(sessions: List&lt;WorkoutSession&gt;): Map&lt;MuscleGroup, Double&gt;</ID>
     <ID>SwallowedException:ThemeStateHolder.kt$ThemeStateHolder$e: Exception</ID>
     <ID>TooGenericExceptionCaught:SettingsScreenModel.kt$SettingsScreenModel$error: Exception</ID>
     <ID>TooGenericExceptionCaught:TemplateEditorScreenModel.kt$TemplateEditorScreenModel$error: Exception</ID>

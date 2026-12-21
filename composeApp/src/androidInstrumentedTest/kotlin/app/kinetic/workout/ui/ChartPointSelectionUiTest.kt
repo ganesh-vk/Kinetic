@@ -29,10 +29,10 @@ import app.kinetic.workout.presentation.data.ProgressionPoint
 import app.kinetic.workout.presentation.data.MonthlyReportMetric
 import app.kinetic.workout.presentation.data.MonthlyTrendPoint
 import app.kinetic.workout.presentation.data.ReportMonth
-import app.kinetic.workout.presentation.data.RadarMuscle
+import app.kinetic.workout.domain.stats.RadarMuscle
 import app.kinetic.workout.presentation.data.RadarMuscleDistribution
-import app.kinetic.workout.presentation.exercise.ExerciseProgressionMetric
-import app.kinetic.workout.presentation.exercise.ExerciseProgressionPoint
+import app.kinetic.workout.domain.stats.ExerciseProgressionMetric
+import app.kinetic.workout.domain.stats.ExerciseProgressionPoint
 import app.kinetic.workout.presentation.home.ActivityDay
 import app.kinetic.workout.ui.components.ActivityHeatmap
 import app.kinetic.workout.ui.components.ProgressionLineChart

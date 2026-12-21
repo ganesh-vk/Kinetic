@@ -28,6 +28,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import app.kinetic.workout.presentation.assistant.AssistantChatScreenModel
+import app.kinetic.workout.presentation.assistant.VisualActionResult
+import app.kinetic.workout.presentation.assistant.VisualActions
 import app.kinetic.workout.presentation.data.DataScreenModel
 import app.kinetic.workout.presentation.history.HistoricWorkoutEditorScreenModel
 import app.kinetic.workout.presentation.plan.PlanEditorScreenModel
@@ -56,6 +58,7 @@ import app.kinetic.workout.ui.screens.exercise.ImportExerciseCleanupScreen
 import app.kinetic.workout.ui.screens.assistant.AssistantChatScreen
 import app.kinetic.workout.ui.screens.assistant.AssistantHistoryScreen
 import app.kinetic.workout.ui.screens.assistant.AssistantModelsScreen
+import app.kinetic.workout.ui.screens.assistant.visual.VisualHandlers
 import org.koin.compose.LocalKoinApplication
 import kotlin.time.Duration.Companion.seconds
 
@@ -274,12 +277,19 @@ fun AppNavigator() {
                     screenModel = entryScreenModels.get(dest),
                     onBack = { goBack() },
                 )
-                NavDestination.AssistantChat -> AssistantChatScreen(
-                    screenModel = entryScreenModels.get(dest),
-                    onBack = { goBack() },
-                    onOpenModels = { navigateTo(NavDestination.AssistantModels) },
-                    onOpenHistory = { navigateTo(NavDestination.AssistantHistory) },
-                )
+                NavDestination.AssistantChat -> {
+                    val chatModel = entryScreenModels.get<AssistantChatScreenModel>(dest)
+                    val visualHandlers = remember(owner, chatModel) {
+                        visualHandlers(koin.get(), chatModel::send, owner::navigateTo)
+                    }
+                    AssistantChatScreen(
+                        screenModel = chatModel,
+                        onBack = { goBack() },
+                        onOpenModels = { navigateTo(NavDestination.AssistantModels) },
+                        onOpenHistory = { navigateTo(NavDestination.AssistantHistory) },
+                        visualHandlers = visualHandlers,
+                    )
+                }
                 NavDestination.AssistantHistory -> {
                     val chatModel = entryScreenModels.get<AssistantChatScreenModel>(dest)
                     AssistantHistoryScreen(
@@ -324,6 +334,21 @@ fun AppNavigator() {
         )
     }
 }
+
+private fun visualHandlers(actions: VisualActions, send: (String) -> Unit, navigateTo: (NavDestination) -> Unit) = VisualHandlers(
+    onAction = { action ->
+        val result = actions.run(action)
+        when (result) {
+            is VisualActionResult.Refused -> Unit
+            is VisualActionResult.Send -> send(result.text)
+            is VisualActionResult.OpenTemplate -> navigateTo(NavDestination.TemplateEditor(result.id))
+            is VisualActionResult.OpenRoutine -> navigateTo(NavDestination.PlanEditor(result.id))
+            VisualActionResult.OpenActiveWorkout -> navigateTo(NavDestination.ActiveWorkout)
+        }
+        (result as? VisualActionResult.Refused)?.message
+    },
+    onOpenExercise = { exerciseId -> navigateTo(NavDestination.ExerciseStats(exerciseId)) },
+)
 
 private data class ActiveWorkoutMiniBarSummary(
     val title: String,

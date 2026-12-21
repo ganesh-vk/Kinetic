@@ -148,7 +148,10 @@ sealed interface AgentEvent {
     /** [label] is short user-facing copy, e.g. "Reading history". */
     data class ToolRunning(val label: String) : AgentEvent
 
-    /** Items to append to the transcript, emitted once when the run ends. */
+    /** Items the run just finished, so they can show before it ends. The final event repeats them. */
+    data class ItemsAdded(val items: List<ChatItem>) : AgentEvent
+
+    /** Every item of the run, to append to the transcript once it ends. */
     data class Completed(val items: List<ChatItem>) : AgentEvent
 
     /** Run ended early; [items] holds whatever completed before the failure. */

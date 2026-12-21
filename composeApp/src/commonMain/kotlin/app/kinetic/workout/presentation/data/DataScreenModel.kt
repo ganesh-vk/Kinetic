@@ -32,10 +32,10 @@ import app.kinetic.workout.domain.usecase.SessionUseCases
 import app.kinetic.workout.domain.usecase.UserUseCases
 import app.kinetic.workout.domain.usecase.measurement.MeasurementUseCases
 import app.kinetic.workout.presentation.BaseScreenModel
-import app.kinetic.workout.presentation.exercise.ExerciseProgressionMetric
-import app.kinetic.workout.presentation.exercise.defaultProgressionMetric
-import app.kinetic.workout.presentation.exercise.progressionMetricsFor
-import app.kinetic.workout.presentation.exercise.valueFor
+import app.kinetic.workout.domain.stats.ExerciseProgressionMetric
+import app.kinetic.workout.domain.stats.defaultProgressionMetric
+import app.kinetic.workout.domain.stats.progressionMetricsFor
+import app.kinetic.workout.domain.stats.valueFor
 import app.kinetic.workout.domain.stats.OneRepMaxCalculator
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -143,6 +143,10 @@ data class ProgressionPoint(
     val date: Instant,
     val value: Double,
     val label: String,
+    /** Replaces the date in the readout, for points that aren't a single day. */
+    val detail: String? = null,
+    /** Replaces the one-decimal value in the readout. */
+    val valueText: String? = null,
 )
 
 data class DataUiState(

@@ -42,7 +42,7 @@ import app.kinetic.workout.presentation.data.ExercisePersonalRecordGroup
 import app.kinetic.workout.presentation.data.MainMuscleGroupSets
 import app.kinetic.workout.presentation.data.MonthlyTrendPoint
 import app.kinetic.workout.presentation.data.ProgressionPoint
-import app.kinetic.workout.presentation.data.RadarMuscle
+import app.kinetic.workout.domain.stats.RadarMuscle
 import app.kinetic.workout.presentation.data.RadarMuscleDistribution
 import app.kinetic.workout.presentation.data.ReportMonth
 import app.kinetic.workout.presentation.data.WeeklyVolume

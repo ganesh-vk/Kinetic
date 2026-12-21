@@ -1,25 +1,27 @@
 package app.kinetic.workout.domain
 
+import app.kinetic.workout.domain.model.Exercise
 import app.kinetic.workout.domain.model.MuscleGroup
 import app.kinetic.workout.domain.model.SetType
 import app.kinetic.workout.domain.model.WorkoutSession
 
-fun calculateBodyHeatScores(sessions: List<WorkoutSession>): Map<MuscleGroup, Double> {
-    val scores = mutableMapOf<MuscleGroup, Double>()
+private const val SECONDARY_MUSCLE_CREDIT = 0.5
 
-    sessions.forEach { session ->
-        session.exercises.forEach { exerciseInSession ->
-            val setCount = exerciseInSession.sets.count { it.setType != SetType.Warmup }.toDouble()
-            if (setCount > 0.0) {
-                val exercise = exerciseInSession.exercise
-                val weights = muscleWeights(exercise.primaryMuscleGroup, exercise.secondaryMuscleGroups)
-                weights.forEach { (group, weight) ->
-                    scores[group] = (scores[group] ?: 0.0) + setCount * weight
-                }
-            }
+fun calculateBodyHeatScores(sessions: List<WorkoutSession>): Map<MuscleGroup, Double> =
+    bodyHeatScores(
+        sessions.flatMap { session ->
+            session.exercises.map { entry -> entry.exercise to entry.sets.count { it.setType != SetType.Warmup } }
+        },
+    )
+
+/** Working sets credited to each muscle, from exercises and their working-set counts. */
+fun bodyHeatScores(workingSets: List<Pair<Exercise, Int>>): Map<MuscleGroup, Double> {
+    val scores = mutableMapOf<MuscleGroup, Double>()
+    workingSets.filter { (_, count) -> count > 0 }.forEach { (exercise, count) ->
+        muscleWeights(exercise.primaryMuscleGroup, exercise.secondaryMuscleGroups).forEach { (group, weight) ->
+            scores[group] = (scores[group] ?: 0.0) + count * weight
         }
     }
-
     return scores
 }
 
@@ -33,8 +35,8 @@ fun calculatePrimaryMuscleSetCounts(session: WorkoutSession): Map<MuscleGroup, I
         .groupingBy { it.first }
         .fold(0) { total, (_, setCount) -> total + setCount }
 
-internal fun muscleWeights(primary: MuscleGroup?, secondary: Set<MuscleGroup>): Map<MuscleGroup, Double> = buildMap {
-    secondary.flatMap { it.creditedMuscles() }.forEach { put(it, 0.5) }
+fun muscleWeights(primary: MuscleGroup?, secondary: Set<MuscleGroup>): Map<MuscleGroup, Double> = buildMap {
+    secondary.flatMap { it.creditedMuscles() }.forEach { put(it, SECONDARY_MUSCLE_CREDIT) }
     primary?.creditedMuscles()?.forEach { put(it, 1.0) }
 }
 

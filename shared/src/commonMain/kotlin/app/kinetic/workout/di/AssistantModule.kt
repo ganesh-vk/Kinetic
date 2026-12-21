@@ -15,6 +15,7 @@ import app.kinetic.workout.assistant.tools.RoutineTools
 import app.kinetic.workout.assistant.tools.TemplateTools
 import app.kinetic.workout.assistant.tools.TrainingTools
 import app.kinetic.workout.assistant.tools.WriteTools
+import app.kinetic.workout.assistant.visual.VisualResolver
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import org.koin.core.qualifier.named
@@ -53,7 +54,8 @@ val assistantModule = module {
                 WriteTools(get(), get(), get(), get(), get(), get()).tools() +
                 ExerciseTools(get(), get()).tools() +
                 get<TemplateTools>().tools() +
-                RoutineTools(get(), get(), get(), get(), get()).tools(),
+                RoutineTools(get(), get(), get(), get(), get()).tools() +
+                VisualResolver(get(), get(), get(), get(), get(), get()).tool(),
         )
     }
     single<AssistantAgent> {

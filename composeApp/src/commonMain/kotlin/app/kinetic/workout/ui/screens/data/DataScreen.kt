@@ -121,7 +121,7 @@ import androidx.compose.ui.unit.IntOffset
 import app.kinetic.workout.presentation.data.MuscleWeeklySets
 import app.kinetic.workout.presentation.data.ProgressionPoint
 import app.kinetic.workout.presentation.data.periodChange
-import app.kinetic.workout.presentation.exercise.ExerciseProgressionMetric
+import app.kinetic.workout.domain.stats.ExerciseProgressionMetric
 import app.kinetic.workout.presentation.exercise.formatExerciseDuration
 import app.kinetic.workout.ui.components.ChoiceBottomSheet
 import app.kinetic.workout.ui.components.ChoiceBottomSheetOption

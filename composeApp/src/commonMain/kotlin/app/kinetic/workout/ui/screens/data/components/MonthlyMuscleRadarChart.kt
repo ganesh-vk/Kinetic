@@ -38,7 +38,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import app.kinetic.workout.core.display.toFixedDecimals
 import app.kinetic.workout.presentation.data.MainMuscleGroupSets
-import app.kinetic.workout.presentation.data.RadarMuscle
+import app.kinetic.workout.domain.stats.RadarMuscle
 import app.kinetic.workout.presentation.data.RadarMuscleDistribution
 import app.kinetic.workout.presentation.data.ReportMonth
 import app.kinetic.workout.ui.components.ChartSelectedValue
@@ -83,7 +83,7 @@ fun MonthlyMuscleRadarChartSection(
     DataSection(title = "Muscle distribution", modifier = modifier) {
         val previousColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
         val currentColor = MaterialTheme.colorScheme.primary
-        RadarChart(radarMuscles, currentMonth)
+        RadarChart(radarMuscles, currentMonth.label(), currentMonth.previous().label())
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -115,10 +115,12 @@ fun MonthlyMuscleRadarChartSection(
     }
 }
 
+/** Set counts per muscle area; a null [previousLabel] leaves out the comparison series. */
 @Composable
-private fun RadarChart(
+internal fun RadarChart(
     radarMuscles: List<RadarMuscleDistribution>,
-    currentMonth: ReportMonth,
+    currentLabel: String,
+    previousLabel: String?,
 ) {
     val radarMap = radarMuscles.associateBy { it.muscle }
     val maxCurrent = radarMuscles.maxOfOrNull { it.currentMonthSets } ?: 0.0
@@ -129,22 +131,20 @@ private fun RadarChart(
     val currentMonthColor = MaterialTheme.colorScheme.primary
 
     val fontScale = LocalDensity.current.fontScale
-    var selectedIndex by remember(radarMuscles, currentMonth) { mutableStateOf<Int?>(null) }
-    val values = listOf(false, true).flatMap { previous ->
+    var selectedIndex by remember(radarMuscles, currentLabel) { mutableStateOf<Int?>(null) }
+    val values = (if (previousLabel == null) listOf(false) else listOf(false, true)).flatMap { previous ->
         RADAR_ORDER.map { muscle ->
             val item = radarMap[muscle]
             if (previous) item?.previousMonthSets ?: 0.0 else item?.currentMonthSets ?: 0.0
         }
     }
     val labels = values.mapIndexed { index, value ->
-        val month = if (index < AXIS_COUNT) currentMonth else currentMonth.previous()
-        "${month.label()}, ${RADAR_ORDER[index % AXIS_COUNT].label}: ${formatSetsCount(value)} sets"
+        "${if (index < AXIS_COUNT) currentLabel else previousLabel}, ${RADAR_ORDER[index % AXIS_COUNT].label}: ${formatSetsCount(value)} sets"
     }
     val density = LocalDensity.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChartSelectedValue(values.mapIndexed { index, value ->
-            val month = if (index < AXIS_COUNT) currentMonth else currentMonth.previous()
-            ChartValue("${month.label()} · ${RADAR_ORDER[index % AXIS_COUNT].label}", formatSetsCount(value), "sets")
+            ChartValue("${if (index < AXIS_COUNT) currentLabel else previousLabel} · ${RADAR_ORDER[index % AXIS_COUNT].label}", formatSetsCount(value), "sets")
         }, selectedIndex, color = if ((selectedIndex ?: 0) < AXIS_COUNT) currentMonthColor
             else MaterialTheme.colorScheme.onSurfaceVariant)
         Text("0–${formatSetsCount(maxValue)} sets", style = MaterialTheme.typography.bodySmall,

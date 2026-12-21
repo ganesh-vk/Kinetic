@@ -11,7 +11,15 @@ import app.kinetic.workout.assistant.ChatItem
 import app.kinetic.workout.assistant.ConversationSummary
 import app.kinetic.workout.assistant.ModelRef
 import app.kinetic.workout.assistant.ThinkingLevel
+import app.kinetic.workout.assistant.TOOL_ERROR_PREFIX
 import app.kinetic.workout.assistant.ToolApproval
+import app.kinetic.workout.assistant.ToolCall
+import app.kinetic.workout.assistant.resultsAfter
+import app.kinetic.workout.assistant.visual.SHOW_TOOL
+import app.kinetic.workout.assistant.visual.Visual
+import app.kinetic.workout.assistant.visual.modelOutput
+import app.kinetic.workout.assistant.visual.shownVisual
+import app.kinetic.workout.assistant.withAnsweredCalls
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -26,6 +34,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** Streamed text reaches the screen at most this often. */
 const val TEXT_FLUSH_INTERVAL_MS = 50L
@@ -37,6 +46,8 @@ data class ChatBubble(
     val text: String,
     val images: List<ChatImage> = emptyList(),
     val tools: List<ToolCallView> = emptyList(),
+    /** A visual fills its own bubble, so the list composes it only while it is on screen. */
+    val visual: Visual? = null,
 )
 
 /** A finished tool call: [label] is short display copy; [arguments] and [output] are the raw JSON. */
@@ -96,6 +107,7 @@ class AssistantChatSession(
     private val settings: AssistantSettings,
     private val conversations: AssistantConversations,
     mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
+    private val workDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + mainDispatcher)
     private val _state = MutableStateFlow(AssistantChatUiState().withSettings(settings.state.value))
@@ -103,6 +115,12 @@ class AssistantChatSession(
 
     /** Full in-memory transcript, including tool items that are not shown. */
     private val transcript = mutableListOf<ChatItem>()
+
+    /** Items the current run has finished; they join [transcript] when it ends. */
+    private val runItems = mutableListOf<ChatItem>()
+
+    /** Visuals of the open chat by tool output, so each snapshot is read once and keeps its identity. */
+    private val visuals = mutableMapOf<String, Visual?>()
     private var runJob: Job? = null
     private var pendingDecision: CompletableDeferred<Boolean>? = null
     private var lastApprovalId = 0L
@@ -156,7 +174,7 @@ class AssistantChatSession(
         val snapshot = transcript.toList()
         runJob = scope.launch {
             agent.run(snapshot, ::awaitApproval).collect { event -> onEvent(event) }
-            if (_state.value.isRunning) finishRun(emptyList(), error = null)
+            if (_state.value.isRunning) finishRun(runItems.toList(), error = null)
         }
     }
 
@@ -166,7 +184,8 @@ class AssistantChatSession(
         job.cancel()
         if (!_state.value.isRunning) return
         val partial = (_state.value.streamingText + pendingText).trim()
-        finishRun(if (partial.isEmpty()) emptyList() else listOf(ChatItem.Assistant(partial)), error = null)
+        val shown = runItems.withAnsweredCalls()
+        finishRun(if (partial.isEmpty()) shown else shown + ChatItem.Assistant(partial), error = null)
     }
 
     /** Leaves the current chat (stopping any run, which saves it) for an empty, unsaved one. */
@@ -181,7 +200,8 @@ class AssistantChatSession(
         val target = chat
         scope.launch {
             val conversation = conversations.load(id) ?: return@launch
-            if (chat === target && transcript.isEmpty()) showChat(conversation.id, conversation.items)
+            val loaded = withContext(workDispatcher) { readVisuals(conversation.items) }
+            if (chat === target && transcript.isEmpty()) showChat(conversation.id, conversation.items, loaded)
         }
     }
 
@@ -233,7 +253,7 @@ class AssistantChatSession(
         }
     }
 
-    private fun onEvent(event: AgentEvent) {
+    private suspend fun onEvent(event: AgentEvent) {
         when (event) {
             is AgentEvent.TextDelta -> bufferText(event.text)
             is AgentEvent.Thinking -> {
@@ -244,8 +264,23 @@ class AssistantChatSession(
                 flushText()
                 _state.update { it.copy(activity = ChatActivity.Tool(event.label)) }
             }
+            is AgentEvent.ItemsAdded -> showRunItems(event.items)
             is AgentEvent.Completed -> finishRun(event.items, error = null)
             is AgentEvent.Failed -> finishRun(event.items, error = failureMessage(event.reason))
+        }
+    }
+
+    /** Moves finished items into the message list in one update, so streamed text never shows twice or jumps. */
+    private suspend fun showRunItems(items: List<ChatItem>) {
+        flushText()
+        runItems += items
+        if (items.any { it is ChatItem.ToolResult && it.name == SHOW_TOOL }) visuals += withContext(workDispatcher) { readVisuals(items) }
+        val replaced = items.any { it is ChatItem.Assistant }
+        _state.update {
+            it.copy(
+                messages = chatBubbles(transcript + runItems, running = true, visual = ::visualFor),
+                streamingText = if (replaced) "" else it.streamingText,
+            )
         }
     }
 
@@ -273,6 +308,7 @@ class AssistantChatSession(
         flushJob?.cancel()
         flushJob = null
         pendingText.clear()
+        runItems.clear()
         transcript += items
         _state.update {
             it.copy(
@@ -287,8 +323,10 @@ class AssistantChatSession(
         save()
     }
 
-    private fun showChat(id: String?, items: List<ChatItem>) {
+    private fun showChat(id: String?, items: List<ChatItem>, loadedVisuals: Map<String, Visual?> = emptyMap()) {
         chat = OpenChat(id)
+        visuals.clear()
+        visuals += loadedVisuals
         transcript.clear()
         transcript += items
         _state.update {
@@ -307,44 +345,60 @@ class AssistantChatSession(
     private fun failureMessage(reason: AssistantFailure): String? =
         chatFailureMessage(reason)
 
-    private fun visibleMessages(): List<ChatBubble> = chatBubbles(transcript)
+    private fun visibleMessages(): List<ChatBubble> = chatBubbles(transcript, visual = ::visualFor)
+
+    private fun visualFor(output: String): Visual? = visuals.getOrPut(output) { shownVisual(output) }
 }
 
-/** Tool errors are JSON objects whose first key is `error`. */
-private const val TOOL_ERROR_PREFIX = "{\"error\""
+private fun readVisuals(items: List<ChatItem>): Map<String, Visual?> =
+    items.filterIsInstance<ChatItem.ToolResult>().filter { it.name == SHOW_TOOL }.associate { it.output to shownVisual(it.output) }
 
 /**
- * Bubbles for [items]: tool results attach to the calls that made them, and tool-only replies join the reply
- * before them, so a run's tool calls show as one group.
+ * Bubbles for [items] in the order they happened: each visual gets its own, other tool results attach to the
+ * calls that made them, and tool-only replies join the reply before them, so consecutive tool calls show as one
+ * group. While [running], calls still waiting for a result are left out; afterwards they count as failed.
  */
-fun chatBubbles(items: List<ChatItem>): List<ChatBubble> {
-    val outputs = items.filterIsInstance<ChatItem.ToolResult>().associate { it.callId to it.output }
+fun chatBubbles(
+    items: List<ChatItem>,
+    running: Boolean = false,
+    visual: (output: String) -> Visual? = ::shownVisual,
+): List<ChatBubble> {
     val bubbles = mutableListOf<ChatBubble>()
-    items.forEach { item ->
+    items.forEachIndexed { index, item ->
         when (item) {
             is ChatItem.User -> bubbles += ChatBubble(fromUser = true, text = item.text, images = item.images)
             is ChatItem.Assistant -> {
-                val tools = item.toolCalls.map { call ->
-                    val output = outputs[call.id]
-                    ToolCallView(
-                        label = toolLabel(call.name),
-                        failed = output == null || output.startsWith(TOOL_ERROR_PREFIX),
-                        arguments = call.arguments,
-                        output = output.orEmpty(),
-                    )
-                }
-                val previous = bubbles.lastOrNull()
-                when {
-                    item.text.isNotBlank() -> bubbles += ChatBubble(fromUser = false, text = item.text, tools = tools)
-                    tools.isEmpty() -> Unit
-                    previous != null && !previous.fromUser -> bubbles[bubbles.lastIndex] = previous.copy(tools = previous.tools + tools)
-                    else -> bubbles += ChatBubble(fromUser = false, text = "", tools = tools)
+                if (item.text.isNotBlank()) bubbles += ChatBubble(fromUser = false, text = item.text)
+                val results = if (item.toolCalls.isEmpty()) emptyList() else items.resultsAfter(index)
+                item.toolCalls.forEach { call ->
+                    val result = results.firstOrNull { it.callId == call.id }
+                    val shown = result?.takeIf { it.name == SHOW_TOOL }?.let { visual(it.output) }
+                    when {
+                        shown != null -> bubbles += ChatBubble(fromUser = false, text = "", visual = shown)
+                        result != null || !running -> bubbles.addTool(toolCallView(call, result))
+                    }
                 }
             }
             is ChatItem.ToolResult -> Unit
         }
     }
     return bubbles
+}
+
+private fun toolCallView(call: ToolCall, result: ChatItem.ToolResult?): ToolCallView = ToolCallView(
+    label = toolLabel(call.name),
+    failed = result == null || result.output.startsWith(TOOL_ERROR_PREFIX),
+    arguments = call.arguments,
+    output = result?.modelOutput().orEmpty(),
+)
+
+private fun MutableList<ChatBubble>.addTool(tool: ToolCallView) {
+    val previous = lastOrNull()
+    if (previous == null || previous.fromUser || previous.visual != null) {
+        add(ChatBubble(fromUser = false, text = "", tools = listOf(tool)))
+    } else {
+        this[lastIndex] = previous.copy(tools = previous.tools + tool)
+    }
 }
 
 /** Display name for a tool: `get_personal_records` reads "Personal records", `log_set` reads "Log set". */

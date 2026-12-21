@@ -78,6 +78,8 @@ import app.kinetic.workout.ui.platform.PHOTO_THUMBNAIL_EDGE
 import app.kinetic.workout.ui.platform.ResizeForKeyboard
 import app.kinetic.workout.ui.platform.rememberChatImageBitmap
 import app.kinetic.workout.ui.platform.rememberChatImagePicker
+import app.kinetic.workout.ui.screens.assistant.visual.VisualCard
+import app.kinetic.workout.ui.screens.assistant.visual.VisualHandlers
 import app.kinetic.workout.ui.screens.settings.settingsTextFieldColors
 import com.composables.icons.materialsymbols.MaterialSymbols
 import com.composables.icons.materialsymbols.outlined.Add_photo_alternate
@@ -104,6 +106,7 @@ fun AssistantChatScreen(
     onBack: () -> Unit,
     onOpenModels: () -> Unit,
     onOpenHistory: () -> Unit,
+    visualHandlers: VisualHandlers,
     modifier: Modifier = Modifier,
 ) {
     val state by screenModel.state.collectAsState()
@@ -132,7 +135,12 @@ fun AssistantChatScreen(
         }
         // The card sits below the transcript so its buttons stay in view; the transcript gives up the height it needs.
         Column(modifier = Modifier.weight(1f)) {
-            ChatTranscript(state = state, onOpenImage = { preview = it }, modifier = Modifier.weight(1f))
+            ChatTranscript(
+                state = state,
+                onOpenImage = { preview = it },
+                visualHandlers = visualHandlers,
+                modifier = Modifier.weight(1f),
+            )
             state.approval?.let { pending ->
                 key(pending.id) {
                     ApprovalCard(
@@ -187,6 +195,7 @@ fun AssistantChatScreen(
 private fun ChatTranscript(
     state: AssistantChatUiState,
     onOpenImage: (ChatImage) -> Unit,
+    visualHandlers: VisualHandlers,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
@@ -231,12 +240,21 @@ private fun ChatTranscript(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        itemsIndexed(state.messages, key = { index, _ -> "message-$index" }) { _, message ->
-            MessageBubble(message, onOpenImage = onOpenImage)
+        itemsIndexed(
+            items = state.messages,
+            key = { index, _ -> "message-$index" },
+            contentType = { _, message -> if (message.visual == null) "message" else "visual" },
+        ) { _, message ->
+            val visual = message.visual
+            if (visual == null) {
+                MessageBubble(message, onOpenImage = onOpenImage)
+            } else {
+                VisualCard(visual, canSend = !state.isRunning, handlers = visualHandlers)
+            }
         }
         if (state.streamingText.isNotEmpty()) {
             // Shares the key of the message it becomes, so finishing the run does not move the list.
-            item(key = "message-${state.messages.size}") {
+            item(key = "message-${state.messages.size}", contentType = "message") {
                 MessageBubble(ChatBubble(fromUser = false, text = state.streamingText), onOpenImage = onOpenImage)
             }
         }

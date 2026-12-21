@@ -504,7 +504,7 @@ class AssistantChatScreenModelTest {
             gate.await()
             emit(AgentEvent.Completed(listOf(ChatItem.Assistant("Done"))))
         }
-        val session = AssistantChatSession(agent, FakeAssistantSettings(metaReady), conversations)
+        val session = AssistantChatSession(agent, FakeAssistantSettings(metaReady), conversations, workDispatcher = Dispatchers.Main)
         val first = AssistantChatScreenModel(session)
         first.send("Plan my week")
         advanceUntilIdle()
@@ -527,7 +527,7 @@ class AssistantChatScreenModelTest {
             val approved = approve(request)
             emit(AgentEvent.Completed(listOf(ChatItem.Assistant(if (approved) "Logged" else "Skipped"))))
         }
-        val session = AssistantChatSession(agent, FakeAssistantSettings(metaReady), FakeAssistantConversations())
+        val session = AssistantChatSession(agent, FakeAssistantSettings(metaReady), FakeAssistantConversations(), workDispatcher = Dispatchers.Main)
         val first = AssistantChatScreenModel(session)
         first.send("Log 80")
         advanceUntilIdle()
@@ -696,4 +696,4 @@ private fun chatModel(
     agent: FakeAssistantAgent,
     settings: FakeAssistantSettings,
     conversations: FakeAssistantConversations,
-) = AssistantChatScreenModel(AssistantChatSession(agent, settings, conversations))
+) = AssistantChatScreenModel(AssistantChatSession(agent, settings, conversations, workDispatcher = Dispatchers.Main))
