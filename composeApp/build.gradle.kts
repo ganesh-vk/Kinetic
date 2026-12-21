@@ -59,7 +59,7 @@ kotlin {
             implementation(libs.icons.material.symbols.outlined)
             implementation(libs.icons.material.symbols.filled)
             implementation(libs.sh.calvin.reorderable)
-            implementation(libs.markdown.renderer.m3)
+            implementation(libs.jetbrains.markdown)
         }
         androidMain.dependencies {
             implementation(compose.preview)
