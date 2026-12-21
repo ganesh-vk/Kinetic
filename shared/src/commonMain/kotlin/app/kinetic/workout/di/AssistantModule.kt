@@ -9,6 +9,7 @@ import app.kinetic.workout.assistant.settings.AssistantStore
 import app.kinetic.workout.assistant.settings.DefaultAssistantSettings
 import app.kinetic.workout.assistant.tools.AssistantTools
 import app.kinetic.workout.assistant.tools.CalculatorTools
+import app.kinetic.workout.assistant.tools.ExerciseTools
 import app.kinetic.workout.assistant.tools.LibraryTools
 import app.kinetic.workout.assistant.tools.RoutineTools
 import app.kinetic.workout.assistant.tools.TemplateTools
@@ -49,7 +50,8 @@ val assistantModule = module {
             TrainingTools(get(), get(), get(), get()).tools() +
                 get<LibraryTools>().tools() +
                 CalculatorTools(get()).tools() +
-                WriteTools(get(), get(), get(), get(), get(), get(), get()).tools() +
+                WriteTools(get(), get(), get(), get(), get(), get()).tools() +
+                ExerciseTools(get(), get()).tools() +
                 get<TemplateTools>().tools() +
                 RoutineTools(get(), get(), get(), get(), get()).tools(),
         )

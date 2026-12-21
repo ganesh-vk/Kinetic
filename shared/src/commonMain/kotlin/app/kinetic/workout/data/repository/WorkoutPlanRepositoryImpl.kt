@@ -13,7 +13,6 @@ import app.kinetic.workout.data.local.dao.toDomain
 import app.kinetic.workout.data.mapper.toEntity
 import app.kinetic.workout.domain.model.WorkoutPlan
 import app.kinetic.workout.domain.model.WorkoutTemplate
-import app.kinetic.workout.domain.model.withNormalizedSupersets
 import app.kinetic.workout.domain.repository.WorkoutPlanRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -70,7 +69,7 @@ class WorkoutPlanRepositoryImpl(
                         days = dayEntities,
                         templates = newTemplates.map { it.copy(name = it.name.trim()).toEntity() },
                         exercises = newTemplates.flatMap { template ->
-                            template.exercises.withNormalizedSupersets().map { it.toEntity(template.id) }
+                            template.exercises.map { it.toEntity(template.id) }
                         },
                         setTargets = newTemplates.flatMap { template ->
                             template.exercises.flatMap { item -> item.setTargets.map { it.toEntity(template.id, item.order) } }

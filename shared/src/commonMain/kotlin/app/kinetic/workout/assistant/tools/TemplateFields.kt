@@ -26,7 +26,6 @@ private const val DEFAULT_REPS = 10
 private const val MAX_SETS = 10
 private const val MAX_REPS = 100
 private const val MAX_REST_SECONDS = 600
-private const val MAX_SUPERSET = 20
 
 private val SET_TYPES = mapOf("normal" to SetType.Normal, "warmup" to SetType.Warmup, "drop" to SetType.Drop, "failure" to SetType.Failure)
 private val PROGRESSION_TYPES = mapOf("double" to ProgressionType.DOUBLE_PROGRESSION, "percentage" to ProgressionType.PERCENTAGE)
@@ -44,7 +43,6 @@ internal val EXERCISE_FIELDS: List<Pair<String, JsonObject>> = listOf(
     "weight" to numberParam("Target weight in the user's unit. Not for bodyweight or timed exercises."),
     "rest_seconds" to integerParam("Rest between sets, 0-$MAX_REST_SECONDS."),
     "notes" to stringParam("Exercise notes."),
-    "superset" to integerParam("Same number on neighbouring exercises makes them a superset."),
     "progression" to parameters(
         "type" to enumParam(PROGRESSION_TYPES.keys, "double: add reps up to max_reps, then weight. percentage: add percent each time."),
         "min_reps" to integerParam("double only."),
@@ -57,7 +55,6 @@ internal val EXERCISE_FIELDS: List<Pair<String, JsonObject>> = listOf(
 internal val CLEARABLE_FIELDS: Map<String, (ExerciseInTemplate) -> ExerciseInTemplate> = mapOf(
     "weight" to { it.copy(targetWeightKg = null) },
     "notes" to { it.copy(notes = null) },
-    "superset" to { it.copy(supersetGroup = null) },
     "progression" to { it.withoutProgression() },
 )
 
@@ -100,7 +97,6 @@ internal fun ExerciseInTemplate.withFields(args: ToolArgs, unit: WeightUnit): Ex
         targetWeightKg = weight?.displayWeightToKg(unit) ?: updated.targetWeightKg,
         restBetweenSets = args.int("rest_seconds", 0..MAX_REST_SECONDS)?.seconds ?: updated.restBetweenSets,
         notes = args.string("notes") ?: updated.notes,
-        supersetGroup = args.int("superset", 1..MAX_SUPERSET) ?: updated.supersetGroup,
     ).withProgression(args.child("progression"), unit)
 }
 
@@ -164,26 +160,19 @@ private fun ExerciseInTemplate.withoutProgression(): ExerciseInTemplate = copy(
     progressionPercentage = null,
 )
 
-/** Everything a card says about the exercise at [index], by field name; null when unset. */
-internal fun List<ExerciseInTemplate>.describe(index: Int, unit: WeightUnit): Map<String, String?> {
-    val item = this[index]
-    val partners = item.supersetGroup?.let { group ->
-        filterIndexed { other, it -> other != index && it.supersetGroup == group }.joinToString { it.exercise.name }
-    }
-    return mapOf(
-        "Exercise" to item.exercise.name,
-        "Sets" to item.setSummary(),
-        "Weight" to item.targetWeightKg?.let { "${it.kgToDisplay(unit)} ${unit.label()}" },
-        "Rest" to "${item.restBetweenSets.inWholeSeconds} s",
-        "Superset" to partners?.let { "with $it" },
-        "Progression" to item.progressionSummary(unit),
-        "Notes" to item.notes,
-    )
-}
+/** Everything a card says about the exercise, by field name; null when unset. */
+internal fun ExerciseInTemplate.describe(unit: WeightUnit): Map<String, String?> = mapOf(
+    "Exercise" to exercise.name,
+    "Sets" to setSummary(),
+    "Weight" to targetWeightKg?.let { "${it.kgToDisplay(unit)} ${unit.label()}" },
+    "Rest" to "${restBetweenSets.inWholeSeconds} s",
+    "Progression" to progressionSummary(unit),
+    "Notes" to notes,
+)
 
 /** The same fields as one line, for exercises that are entirely new. */
-internal fun List<ExerciseInTemplate>.describeLine(index: Int, unit: WeightUnit): String =
-    describe(index, unit).filterKeys { it != "Exercise" }.mapNotNull { (field, value) ->
+internal fun ExerciseInTemplate.describeLine(unit: WeightUnit): String =
+    describe(unit).filterKeys { it != "Exercise" }.mapNotNull { (field, value) ->
         value?.let { if (field == "Sets" || field == "Weight") it else "$field $it" }
     }.joinToString(" · ")
 
@@ -241,7 +230,6 @@ internal fun JsonObjectBuilder.putTemplateExercise(item: ExerciseInTemplate, uni
     putWeight("weight", item.targetWeightKg, unit)
     put("rest_seconds", item.restBetweenSets.inWholeSeconds)
     item.notes?.let { put("notes", it) }
-    item.supersetGroup?.let { put("superset", it) }
     if (item.progressionType != ProgressionType.NONE) {
         putJsonObject("progression") {
             put("type", PROGRESSION_TYPES.entries.first { it.value == item.progressionType }.key)

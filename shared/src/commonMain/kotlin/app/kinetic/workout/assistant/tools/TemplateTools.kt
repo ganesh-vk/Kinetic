@@ -8,7 +8,6 @@ import app.kinetic.workout.core.result.AppResult
 import app.kinetic.workout.domain.model.ExerciseInTemplate
 import app.kinetic.workout.domain.model.WorkoutTemplate
 import app.kinetic.workout.domain.model.preferences.WeightUnit
-import app.kinetic.workout.domain.model.withNormalizedSupersets
 import app.kinetic.workout.domain.usecase.ExerciseUseCases
 import app.kinetic.workout.domain.usecase.PlanUseCases
 import app.kinetic.workout.domain.usecase.TemplateUseCases
@@ -100,7 +99,7 @@ internal class TemplateTools(
             id = Uuid.random().toString(),
             name = name,
             description = args.string("description"),
-            exercises = args.checked(items, entries),
+            exercises = args.checked(items),
         )
     }
 
@@ -156,7 +155,7 @@ internal class TemplateTools(
         val updated = template.copy(
             name = name ?: template.name,
             description = args.string("description") ?: template.description,
-            exercises = args.checked(items, changes + args.objects("add"), allowed = maxOf(old.size, MAX_TEMPLATE_EXERCISES)),
+            exercises = args.checked(items, allowed = maxOf(old.size, MAX_TEMPLATE_EXERCISES)),
         )
         if (updated == template) args.fail("This changes nothing; pass the fields to change.")
         val preview = changeRows(template, updated, placed, unit)
@@ -207,18 +206,9 @@ internal class TemplateTools(
         }
     }
 
-    /** Checks the size, and that every superset number asked for in [entries] really groups neighbours. */
-    private fun ToolArgs.checked(
-        items: List<ExerciseInTemplate>,
-        entries: List<ToolArgs>,
-        allowed: Int = MAX_TEMPLATE_EXERCISES,
-    ): List<ExerciseInTemplate> {
+    private fun ToolArgs.checked(items: List<ExerciseInTemplate>, allowed: Int = MAX_TEMPLATE_EXERCISES): List<ExerciseInTemplate> {
         if (items.size > allowed) fail("A template can have at most $MAX_TEMPLATE_EXERCISES exercises.")
-        val requested = entries.mapNotNull { it.int("superset") }
-        val normalized = items.withNormalizedSupersets()
-        items.zip(normalized).firstOrNull { (item, result) -> item.supersetGroup in requested && result.supersetGroup == null }
-            ?.let { (item, _) -> fail("superset ${item.supersetGroup} must be on two or more exercises next to each other.") }
-        return normalized
+        return items
     }
 }
 
@@ -226,7 +216,7 @@ internal class TemplateTools(
 internal fun WorkoutTemplate.previewSection(unit: WeightUnit, heading: String?): ApprovalSection = ApprovalSection(
     heading = heading,
     rows = listOfNotNull(description?.let { ApprovalRow("Description", it) }) +
-        exercises.mapIndexed { index, item -> ApprovalRow("${index + 1}. ${item.exercise.name}", exercises.describeLine(index, unit)) },
+        exercises.mapIndexed { index, item -> ApprovalRow("${index + 1}. ${item.exercise.name}", item.describeLine(unit)) },
 )
 
 /** Only what differs between [old] and [new]. */
@@ -243,10 +233,10 @@ private fun changeRows(
     placed.forEachIndexed { index, entry ->
         val from = entry.from
         if (from == null) {
-            add(ApprovalRow("Add ${index + 1}. ${new.exercises[index].exercise.name}", new.exercises.describeLine(index, unit)))
+            add(ApprovalRow("Add ${index + 1}. ${new.exercises[index].exercise.name}", new.exercises[index].describeLine(unit)))
         } else {
-            val before = old.exercises.describe(from, unit)
-            new.exercises.describe(index, unit).filter { (field, value) -> value != before[field] }.forEach { (field, value) ->
+            val before = old.exercises[from].describe(unit)
+            new.exercises[index].describe(unit).filter { (field, value) -> value != before[field] }.forEach { (field, value) ->
                 add(ApprovalRow("${names[from]}: ${field.lowercase()}", value ?: "None", before = before[field] ?: "None"))
             }
         }
