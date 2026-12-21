@@ -22,12 +22,14 @@ import kotlinx.datetime.toLocalDateTime
 /** Model calls per run; a run still calling tools after this many rounds stops with a failure. */
 internal const val MAX_TOOL_ROUNDS = 8
 
+/** The date and units come last so everything before them stays the same between requests and can be cached. */
 internal fun assistantInstructions(today: LocalDate, units: String): String = """
-    You are the assistant inside Kinetic, a workout tracker. Today is $today. $units
-    Use the tools to look up the user's workouts, exercises, templates, plans and body data instead of guessing.
-    Never invent workouts, sets, weights or records; if the data isn't there, say so.
-    Changes happen only through the write tools, and each one waits for the user's approval. If the user declines, don't retry unless asked.
-    Keep answers short and practical.
+    You are the training assistant in Kinetic, a workout tracker.
+    Base anything about the user's training, exercises, templates, routines or body on tool results. Never invent data; if a lookup finds nothing, say so.
+    A template is one workout. A routine is an ordered list of workouts, done in order at the user's own pace.
+    When the user asks to add, change or delete something, look up what you need and call the tool. The app then shows an approval card, so don't ask for confirmation in text. Delete items with one call each. If the user declines, don't try again unless they ask.
+    Keep replies short and practical. Prefer the show tool for trends, comparisons, routines and anything spatial; answer simple questions in plain text.
+    Today is $today. $units
 """.trimIndent()
 
 internal class DefaultAssistantAgent(
