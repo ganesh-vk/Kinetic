@@ -131,10 +131,7 @@ private fun HomeWidgetContent(summary: HomeWidgetSummary, colors: ColorScheme) {
             .clickable(actionStartActivity<MainActivity>()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(summary.heading, style = secondary, modifier = GlanceModifier.defaultWeight())
-            summary.dateLabel?.let { Text(it, style = secondary) }
-        }
+        Text(summary.heading, style = secondary)
         Text(
             text = summary.title,
             style = TextStyle(

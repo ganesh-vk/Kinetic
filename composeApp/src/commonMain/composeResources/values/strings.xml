@@ -18,7 +18,7 @@
     <string name="free_workout">Free workout</string>
     <string name="kinetic_user">Kinetic User</string>
     <string name="focus">Focus: %1$s</string>
-    <string name="day_label">Day %1$d</string>
+    <string name="day_label">Workout %1$d</string>
 
     <!-- Navigation -->
     <string name="nav_home">Home</string>
@@ -61,7 +61,7 @@
     <string name="plan_active_desc">Set as your primary training cycle</string>
     <string name="plan_delete">Delete plan</string>
     <string name="delete_plan_title">Delete plan?</string>
-    <string name="delete_plan_text">This will permanently remove the plan and all its workout days. This cannot be undone.</string>
+    <string name="delete_plan_text">This will permanently remove the plan and all its workouts. This cannot be undone.</string>
 
     <!-- Active Workout -->
     <string name="log_workout">Log workout</string>
@@ -327,7 +327,7 @@
 
     <!-- Phase 9: Workout Screen Fixes -->
     <string name="add_new_workout">Add new workout</string>
-    <string name="plan_full">Plan is full (max 7 days)</string>
+    <string name="plan_full">Plan is full (max 7 workouts)</string>
     <string name="freeform_workout">Freeform workout</string>
     <string name="edit">Edit</string>
 

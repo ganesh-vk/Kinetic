@@ -56,14 +56,11 @@ internal fun WorkoutPreferences.withMovedPlanDays(planId: String, origins: List<
         pendingPlanDayIndex
     }
     val removesPending = pendingPlanId == planId && pendingPlanDayIndex != null && pending == null
-    val weekdays = planDayWeekdays[planId]?.filterIndexed { index, _ -> index in kept }
     return copy(
         lastCompletedPlanDayIndex = lastCompleted,
         pendingSessionId = pendingSessionId.takeUnless { removesPending },
         pendingPlanDayIndex = pending,
         pendingPlanId = pendingPlanId.takeUnless { removesPending },
-        planDayWeekdays = if (weekdays.isNullOrEmpty()) planDayWeekdays - planId else planDayWeekdays + (planId to weekdays),
         upNextPlanDayIndices = if (upNext == null) upNextPlanDayIndices - planId else upNextPlanDayIndices + (planId to upNext),
-        upNextDates = if (upNextPlanDayIndices[planId] in kept) upNextDates else upNextDates - planId,
     )
 }

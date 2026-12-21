@@ -334,7 +334,7 @@ private fun PlanEditorContent(
                     )
                 }
             }
-            item { EditorHeading("Workout days") }
+            item { EditorHeading("Workouts") }
             itemsIndexed(state.days, key = { index, day -> planDayKey(state, index, day) }) { index, day ->
                 ReorderableItem(reorderableState, key = planDayKey(state, index, day)) { dragging ->
                     DayCard(
@@ -362,7 +362,7 @@ private fun PlanEditorContent(
                     ) {
                         Icon(MaterialSymbols.Outlined.Add, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Add workout day")
+                        Text("Add workout")
                     }
                 }
             }
@@ -568,7 +568,7 @@ private fun sh.calvin.reorderable.ReorderableCollectionItemScope.DayCard(
     var menu by remember { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     val template = day.template
-    val title = "Day ${day.dayNumber}"
+    val title = "Workout ${day.dayNumber}"
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = if (dragging) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer,
@@ -608,11 +608,11 @@ private fun sh.calvin.reorderable.ReorderableCollectionItemScope.DayCard(
                         DropdownMenuItem(text = { Text("Edit workout") }, onClick = { menu = false; onEditTemplate() })
                         DropdownMenuItem(text = { Text("Change workout") }, onClick = { menu = false; onAttach() })
                     }
-                    DropdownMenuItem(text = { Text("Edit day label") }, onClick = { menu = false; editing = true })
+                    DropdownMenuItem(text = { Text("Edit label") }, onClick = { menu = false; editing = true })
                     if (moveUp != null) DropdownMenuItem(text = { Text("Move up") }, onClick = { menu = false; moveUp() })
                     if (moveDown != null) DropdownMenuItem(text = { Text("Move down") }, onClick = { menu = false; moveDown() })
                     DropdownMenuItem(
-                        text = { Text("Remove day", color = MaterialTheme.colorScheme.error) },
+                        text = { Text("Remove workout", color = MaterialTheme.colorScheme.error) },
                         onClick = { menu = false; onRemove() },
                     )
                 }
@@ -629,7 +629,7 @@ private fun sh.calvin.reorderable.ReorderableCollectionItemScope.DayCard(
                     value = label,
                     onValueChange = { label = it },
                     singleLine = true,
-                    label = { Text("Day label") },
+                    label = { Text("Label") },
                     shape = KineticTextFieldDefaults.shape,
                     colors = KineticTextFieldDefaults.dialogColors(),
                 )
@@ -674,7 +674,7 @@ internal fun TemplatePickerDialog(
             modifier = modifier.fillMaxWidth().heightIn(max = 560.dp).navigationBarsPadding().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(dayNumber?.let { "Day $it" } ?: "Attach workout", style = MaterialTheme.typography.titleLarge)
+            Text(dayNumber?.let { "Workout $it" } ?: "Attach workout", style = MaterialTheme.typography.titleLarge)
             if (templates.isEmpty()) {
                 Text("No saved workouts", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {

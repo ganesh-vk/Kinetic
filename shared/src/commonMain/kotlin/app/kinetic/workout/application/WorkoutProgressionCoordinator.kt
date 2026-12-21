@@ -1,14 +1,11 @@
 package app.kinetic.workout.application
 
-import kotlinx.datetime.LocalDate
-
 data class PlannedWorkout(
     val planId: String,
     val dayIndex: Int,
-    val scheduledDate: LocalDate? = null,
 )
 
-/** Keeps the plan day associated with an in-progress session until it completes. */
+/** Keeps the planned workout associated with an in-progress session until it completes. */
 class WorkoutProgressionCoordinator {
     private val pendingWorkouts = mutableMapOf<String, PlannedWorkout>()
 

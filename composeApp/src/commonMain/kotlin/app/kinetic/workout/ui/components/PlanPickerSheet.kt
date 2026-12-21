@@ -83,7 +83,7 @@ fun PlanPickerSheet(
                             val dayCount = plan.days.size
                             Text(
                                 text = buildString {
-                                    append("$dayCount days · ")
+                                    append(if (dayCount == 1) "1 workout · " else "$dayCount workouts · ")
                                     append(plan.durationWeeks?.let { "$it weeks" } ?: "indefinite")
                                     if (plan.isArchived) append(" · archived")
                                 },

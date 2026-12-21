@@ -30,7 +30,6 @@ import app.kinetic.workout.ui.platform.jsonFileName
 import app.kinetic.workout.ui.platform.rememberPlanFileActions
 import app.kinetic.workout.ui.screens.plan.PLAN_FILE_FALLBACK
 import app.kinetic.workout.ui.screens.plan.PlanImportPreviewDialog
-import app.kinetic.workout.presentation.workout.orderedWeekdays
 import app.kinetic.workout.ui.components.KineticCard
 import app.kinetic.workout.ui.components.PlanDayCard
 import app.kinetic.workout.ui.components.PlanCompletionDialog
@@ -138,7 +137,7 @@ fun WorkoutScreen(
                 if (plan != null) item {
                     KineticCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                         if (plan.days.isEmpty()) {
-                            Text("No workout days in this routine", Modifier.padding(14.dp),
+                            Text("No workouts in this routine", Modifier.padding(14.dp),
                                 style = MaterialTheme.typography.bodyMedium)
                         }
                         plan.days.forEachIndexed { index, day ->
@@ -161,11 +160,6 @@ fun WorkoutScreen(
                                         else onNavigateToPlanEditor(plan.id)
                                     },
                                     onRemove = { dayPendingRemoval = plan.id to day },
-                                    scheduledWeekday = state.scheduledWeekdays.getOrNull(day.dayNumber - 1),
-                                    orderedWeekdays = orderedWeekdays(state.firstDayOfWeek),
-                                    onScheduledWeekdayChange = { weekday ->
-                                        screenModel.setPlanDayWeekday(plan.id, day.dayNumber - 1, weekday)
-                                    },
                                 )
                             }
                         }

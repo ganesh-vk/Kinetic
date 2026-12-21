@@ -4,7 +4,6 @@ import app.kinetic.workout.domain.model.preferences.KineticPreferences
 import app.kinetic.workout.domain.model.preferences.PlanAdherenceEvent
 import app.kinetic.workout.domain.model.preferences.WorkoutPreferences
 import app.kinetic.workout.domain.model.preferences.sanitizedPlanAdherenceEvents
-import app.kinetic.workout.domain.model.preferences.originalOccurrenceDate
 import app.kinetic.workout.domain.model.preferences.withPlanAdherenceEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,147 +22,79 @@ class PlanAdherenceCalculatorTest {
     )
 
     @Test
-    fun `counts each planned occurrence once and distinguishes all event types`() {
-        val planned = PlanAdherenceEvent.plannedCompletion(
-            sessionId = "session-1",
-            planId = "plan-a",
-            planDayIndex = 0,
-            date = LocalDate(2026, 8, 2),
-            occurrenceDate = LocalDate(2026, 8, 1),
-            recordedAtEpochMillis = 2,
-        )
-        val duplicateOccurrence = planned.copy(id = "completion:retry", sessionId = "retry")
-        val skipped = PlanAdherenceEvent.skippedOccurrence(
-            planId = "plan-a",
-            planDayIndex = 1,
-            occurrenceDate = LocalDate(2026, 8, 8),
-            recordedAtEpochMillis = 3,
-        )
-        val rescheduled = PlanAdherenceEvent.rescheduledOccurrence(
-            planId = "plan-a",
-            planDayIndex = 2,
-            occurrenceDate = LocalDate(2026, 8, 15),
-            targetDate = LocalDate(2026, 8, 20),
-            recordedAtEpochMillis = 4,
-        )
-        val manual = PlanAdherenceEvent.manualCompletion(
-            sessionId = "manual-1",
-            date = LocalDate(2026, 8, 21),
-            recordedAtEpochMillis = 5,
-        )
+    fun `counts retries once and distinguishes completed skipped and manual workouts`() {
+        val planned = PlanAdherenceEvent.plannedCompletion("session-1", "plan-a", 0, LocalDate(2026, 8, 2), 2)
+        val skipped = PlanAdherenceEvent.skippedWorkout("plan-a", 1, LocalDate(2026, 8, 8), 3)
+        val manual = PlanAdherenceEvent.manualCompletion("manual-1", LocalDate(2026, 8, 21), 5)
 
         val report = PlanAdherenceCalculator.calculate(
-            events = listOf(planned, duplicateOccurrence, skipped, rescheduled, manual),
+            events = listOf(planned, planned.copy(recordedAtEpochMillis = 9), skipped, manual),
             period = period,
         )
 
         assertEquals(1, report.plannedCompletions)
         assertEquals(1, report.skippedOccurrences)
-        assertEquals(1, report.rescheduledOccurrences)
         assertEquals(1, report.manualCompletions)
-        assertEquals(3, report.plannedOccurrences)
-        assertEquals(33, report.completionPercent)
-    }
-
-    @Test
-    fun `period boundaries are inclusive and use original occurrence date`() {
-        val first = PlanAdherenceEvent.skippedOccurrence(
-            planId = "plan",
-            planDayIndex = 0,
-            occurrenceDate = period.startDate,
-            recordedAtEpochMillis = 1,
-        )
-        val last = PlanAdherenceEvent.rescheduledOccurrence(
-            planId = "plan",
-            planDayIndex = 1,
-            occurrenceDate = period.endDateInclusive,
-            targetDate = LocalDate(2026, 9, 2),
-            recordedAtEpochMillis = 2,
-        )
-        val outside = PlanAdherenceEvent.skippedOccurrence(
-            planId = "plan",
-            planDayIndex = 2,
-            occurrenceDate = LocalDate(2026, 9, 1),
-            recordedAtEpochMillis = 3,
-        )
-
-        val report = PlanAdherenceCalculator.calculate(listOf(first, last, outside), period)
-
-        assertEquals(1, report.skippedOccurrences)
-        assertEquals(1, report.rescheduledOccurrences)
         assertEquals(2, report.plannedOccurrences)
+        assertEquals(50, report.completionPercent)
     }
 
     @Test
-    fun `rescheduled completion retains one original occurrence after recreation`() {
-        val originalDate = LocalDate(2026, 8, 15)
-        val targetDate = LocalDate(2026, 8, 20)
-        val rescheduled = PlanAdherenceEvent.rescheduledOccurrence(
-            planId = "plan-a",
-            planDayIndex = 2,
-            occurrenceDate = originalDate,
-            targetDate = targetDate,
-            recordedAtEpochMillis = 1,
+    fun `same workout skipped twice and completed twice on one date stays four events`() {
+        val date = LocalDate(2026, 8, 8)
+        val events = listOf(
+            PlanAdherenceEvent.skippedWorkout("plan-a", 0, date, 1),
+            PlanAdherenceEvent.skippedWorkout("plan-a", 0, date, 1),
+            PlanAdherenceEvent.plannedCompletion("session-1", "plan-a", 0, date, 1),
+            PlanAdherenceEvent.plannedCompletion("session-2", "plan-a", 0, date, 1),
         )
-        val preferences = WorkoutPreferences(planAdherenceEvents = listOf(rescheduled))
-        val completion = PlanAdherenceEvent.plannedCompletion(
-            sessionId = "session-1",
-            planId = "plan-a",
-            planDayIndex = 2,
-            date = targetDate,
-            occurrenceDate = preferences.originalOccurrenceDate("plan-a", 2, targetDate),
-            recordedAtEpochMillis = 2,
-        )
+        val stored = events.fold(WorkoutPreferences()) { preferences, event -> preferences.withPlanAdherenceEvent(event) }
 
-        val report = PlanAdherenceCalculator.calculate(listOf(rescheduled, completion), period)
+        val report = PlanAdherenceCalculator.calculate(stored.planAdherenceEvents, period)
 
+        assertEquals(2, report.skippedOccurrences)
+        assertEquals(2, report.plannedCompletions)
+        assertEquals(4, report.plannedOccurrences)
+    }
+
+    @Test
+    fun `period boundaries are inclusive`() {
+        val events = listOf(period.startDate, period.endDateInclusive, LocalDate(2026, 9, 1))
+            .map { PlanAdherenceEvent.skippedWorkout("plan", 0, it, 1) }
+
+        assertEquals(2, PlanAdherenceCalculator.calculate(events, period).skippedOccurrences)
+    }
+
+    @Test
+    fun `legacy dated events decode keep their slot and count only when completed or skipped`() {
+        // Moved into September and completed, moved and never done, and skipped.
+        val legacy = """
+            {"workout":{"planDayWeekdays":{"plan-a":[1,3,5]},"upNextPlanDayIndices":{"plan-a":2},
+            "upNextDates":{"plan-a":"2026-09-04"},"planAdherenceEvents":[
+            {"id":"reschedule:plan-a:0:2026-08-31","type":"RESCHEDULED_OCCURRENCE","date":"2026-09-02",
+             "recordedAtEpochMillis":1,"planId":"plan-a","planDayIndex":0,"occurrenceId":"plan-a:0:2026-08-31",
+             "occurrenceDate":"2026-08-31","targetDate":"2026-09-02"},
+            {"id":"completion:s1","type":"PLANNED_COMPLETION","date":"2026-09-02","recordedAtEpochMillis":2,
+             "planId":"plan-a","planDayIndex":0,"sessionId":"s1","occurrenceId":"plan-a:0:2026-08-31",
+             "occurrenceDate":"2026-08-31"},
+            {"id":"reschedule:plan-a:2:2026-08-30","type":"RESCHEDULED_OCCURRENCE","date":"2026-09-04",
+             "recordedAtEpochMillis":3,"planId":"plan-a","planDayIndex":2,"occurrenceId":"plan-a:2:2026-08-30",
+             "occurrenceDate":"2026-08-30","targetDate":"2026-09-04"},
+            {"id":"skip:plan-a:1:2026-08-26","type":"SKIPPED_OCCURRENCE","date":"2026-08-26",
+             "recordedAtEpochMillis":4,"planId":"plan-a","planDayIndex":1,"occurrenceId":"plan-a:1:2026-08-26",
+             "occurrenceDate":"2026-08-26"}]}}
+        """.trimIndent()
+        val json = Json { ignoreUnknownKeys = true }
+
+        val decoded = json.decodeFromString<KineticPreferences>(legacy)
+        val workout = json.decodeFromString<KineticPreferences>(json.encodeToString(decoded)).workout
+
+        assertEquals(mapOf("plan-a" to 2), workout.upNextPlanDayIndices)
+        assertEquals(4, workout.planAdherenceEvents.sanitizedPlanAdherenceEvents().size)
+        val report = PlanAdherenceCalculator.calculate(workout.planAdherenceEvents, period)
         assertEquals(1, report.plannedCompletions)
-        assertEquals(1, report.rescheduledOccurrences)
-        assertEquals(1, report.plannedOccurrences)
-        assertEquals(100, report.completionPercent)
-    }
-
-    @Test
-    fun `multiple moves continue to resolve to the first occurrence date`() {
-        val firstDate = LocalDate(2026, 8, 15)
-        val secondDate = LocalDate(2026, 8, 20)
-        val thirdDate = LocalDate(2026, 8, 22)
-        val firstMove = PlanAdherenceEvent.rescheduledOccurrence(
-            planId = "plan-a",
-            planDayIndex = 2,
-            occurrenceDate = firstDate,
-            targetDate = secondDate,
-            recordedAtEpochMillis = 1,
-        )
-        val preferences = WorkoutPreferences(planAdherenceEvents = listOf(firstMove))
-
-        assertEquals(firstDate, preferences.originalOccurrenceDate("plan-a", 2, secondDate))
-        assertEquals(thirdDate, preferences.originalOccurrenceDate("plan-a", 2, thirdDate))
-    }
-
-    @Test
-    fun `persisted planned occurrence ids are canonicalized before deduplication`() {
-        val date = LocalDate(2026, 8, 15)
-        val rescheduled = PlanAdherenceEvent.rescheduledOccurrence(
-            planId = "plan-a",
-            planDayIndex = 2,
-            occurrenceDate = date,
-            targetDate = LocalDate(2026, 8, 20),
-            recordedAtEpochMillis = 1,
-        ).copy(occurrenceId = "tampered-reschedule")
-        val completion = PlanAdherenceEvent.plannedCompletion(
-            sessionId = "session-1",
-            planId = "plan-a",
-            planDayIndex = 2,
-            date = LocalDate(2026, 8, 20),
-            occurrenceDate = date,
-            recordedAtEpochMillis = 2,
-        ).copy(occurrenceId = "tampered-completion")
-
-        val report = PlanAdherenceCalculator.calculate(listOf(rescheduled, completion), period)
-
-        assertEquals(1, report.plannedOccurrences)
-        assertEquals(100, report.completionPercent)
+        assertEquals(1, report.skippedOccurrences)
+        assertEquals(2, report.plannedOccurrences)
     }
 
     @Test
@@ -195,10 +126,10 @@ class PlanAdherenceCalculatorTest {
             status = app.kinetic.workout.domain.model.SessionStatus.COMPLETED,
             planId = "plan",
         )
-        val kept = PlanAdherenceEvent.plannedCompletion("kept", "plan", 0, LocalDate(2026, 8, 3), LocalDate(2026, 8, 3), 1)
-        val deleted = PlanAdherenceEvent.plannedCompletion("deleted", "plan", 1, LocalDate(2026, 8, 4), LocalDate(2026, 8, 4), 2)
+        val kept = PlanAdherenceEvent.plannedCompletion("kept", "plan", 0, LocalDate(2026, 8, 3), 1)
+        val deleted = PlanAdherenceEvent.plannedCompletion("deleted", "plan", 1, LocalDate(2026, 8, 4), 2)
         val deletedManual = PlanAdherenceEvent.manualCompletion("deleted-manual", LocalDate(2026, 8, 5), 3)
-        val skipped = PlanAdherenceEvent.skippedOccurrence("plan", 2, LocalDate(2026, 8, 6), 4)
+        val skipped = PlanAdherenceEvent.skippedWorkout("plan", 2, LocalDate(2026, 8, 6), 4)
 
         val report = PlanAdherenceCalculator.calculate(
             events = listOf(kept, deleted, deletedManual, skipped),
