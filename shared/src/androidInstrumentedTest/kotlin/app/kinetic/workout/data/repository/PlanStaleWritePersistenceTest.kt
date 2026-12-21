@@ -8,6 +8,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.kinetic.workout.core.result.AppResult
 import app.kinetic.workout.core.result.DomainError
 import app.kinetic.workout.data.local.database.KineticDatabase
+import app.kinetic.workout.domain.model.Exercise
+import app.kinetic.workout.domain.model.ExerciseInTemplate
 import app.kinetic.workout.domain.model.WorkoutPlan
 import app.kinetic.workout.domain.model.WorkoutPlanDay
 import app.kinetic.workout.domain.model.WorkoutTemplate
@@ -112,6 +114,29 @@ class PlanStaleWritePersistenceTest {
         assertEquals(null, fresh.days.single().template)
         assertTrue(second.updatePlan(fresh.copy(name = "Retried", version = 2)) is AppResult.Success)
         assertEquals(listOf<String?>(null), database.workoutPlanDao().getDaysForPlan(original.id).map { it.templateId })
+    }
+
+    @Test
+    fun routineAndItsNewTemplatesAreSavedTogetherOrNotAtAll() = runBlocking {
+        val exercise = Exercise(id = "bench", name = "Bench Press")
+        assertTrue(ExerciseRepositoryImpl(database.exerciseDao()).createExercise(exercise) is AppResult.Success)
+        val template = WorkoutTemplate(id = "new", name = "New", exercises = listOf(ExerciseInTemplate(exercise, order = 1)))
+        val plan = WorkoutPlan(id = "plan", name = "Routine", days = listOf(WorkoutPlanDay(1, template = template)))
+
+        assertTrue(first.createPlanWithNewTemplates(plan, listOf(template)) is AppResult.Success)
+        val stored = (first.getPlanById(plan.id) as AppResult.Success).data.days.single().template
+        assertEquals(template.exercises.single().setTargets, stored?.exercises?.single()?.setTargets)
+
+        // The plan id is taken, so the last insert of the transaction fails after its template was written.
+        val orphan = template.copy(id = "orphan", name = "Orphan")
+        val clash = plan.copy(name = "Clash", days = listOf(WorkoutPlanDay(1, template = orphan)))
+        assertTrue(first.createPlanWithNewTemplates(clash, listOf(orphan)) is AppResult.Error)
+        assertEquals(null, database.workoutTemplateDao().getTemplateById("orphan"))
+
+        val missing = plan.copy(id = "missing", name = "Missing", days = listOf(WorkoutPlanDay(1, template = orphan), WorkoutPlanDay(2, template = template.copy(id = "gone"))))
+        assertEquals(AppResult.Error(DomainError.TemplateError.NotFound), first.createPlanWithNewTemplates(missing, listOf(orphan)))
+        assertEquals(null, database.workoutTemplateDao().getTemplateById("orphan"))
+        assertEquals(null, database.workoutPlanDao().getPlanById("missing"))
     }
 
     private fun openDatabase() = Room.databaseBuilder<KineticDatabase>(context, DATABASE_NAME)
