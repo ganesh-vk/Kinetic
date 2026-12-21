@@ -117,38 +117,6 @@ class TemplateEditorScreenModelTest {
     }
 
     @Test
-    fun `supersets link consecutive exercises survive swaps and dissolve when an exercise moves out`() = runTest {
-        val exercises = listOf("a", "b", "c", "d").map { Exercise(id = "exercise-$it", name = it.uppercase()) }
-        val templateRepository = FakeTemplateRepository()
-        val model = TemplateEditorScreenModel(templateUseCases(templateRepository), exerciseUseCases(FakeExerciseRepository(exercises)))
-        model.load(templateId = null)
-        advanceUntilIdle()
-        exercises.forEach(model::addExercise)
-        fun groups() = model.state.value.exercises.map { it.supersetGroup }
-
-        model.supersetWithNext(0)
-        model.supersetWithNext(1)
-        assertEquals(listOf(1, 1, 1, null), groups())
-        model.swapExercise(1, exercises[3])
-        assertEquals(listOf(1, 1, 1, null), groups())
-
-        model.moveExerciseDown(2)
-        assertEquals(listOf(1, 1, null, null), groups())
-        model.removeFromSuperset(0)
-        assertEquals(listOf(null, null, null, null), groups())
-
-        model.supersetWithNext(2)
-        model.removeExercise(3)
-        assertEquals(listOf(null, null, null), groups())
-
-        model.supersetWithNext(0)
-        model.updateName("Superset template")
-        model.save {}
-        advanceUntilIdle()
-        assertEquals(listOf(1, 1, null), templateRepository.savedTemplate?.exercises?.map { it.supersetGroup })
-    }
-
-    @Test
     fun `bounded reorder is saved with contiguous template orders`() = runTest {
         val exercises = listOf(
             Exercise(id = "exercise-a", name = "A"),

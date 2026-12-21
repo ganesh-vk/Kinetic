@@ -13,9 +13,9 @@ import kotlin.test.assertNull
 class CurrentExerciseTest {
     private val targets = listOf(TemplateSetTarget(1), TemplateSetTarget(2), TemplateSetTarget(3))
 
-    private fun occurrence(id: Long, name: String, logged: List<Int> = emptyList(), group: Int? = null) =
+    private fun occurrence(id: Long, name: String, logged: List<Int> = emptyList()) =
         ExerciseInSession(id, Exercise(name, name), order = id.toInt() - 1, plannedSetTargets = targets,
-            sets = logged.map { RecordedSet(id = it, reps = 8, weightKg = 50.0) }, supersetGroup = group)
+            sets = logged.map { RecordedSet(id = it, reps = 8, weightKg = 50.0) })
 
     private fun session(vararg exercises: ExerciseInSession) =
         WorkoutSession("s", name = "Workout", startedAt = Instant.fromEpochMilliseconds(0), exercises = exercises.toList())
@@ -44,11 +44,9 @@ class CurrentExerciseTest {
         assertEquals(2, currentExercise(session(occurrence(1, "Bench", logged = listOf(1, 3))), 1)?.setNumber)
     }
 
-    @Test fun supersetAlternatesToTheNextMember() {
-        val workout = session(occurrence(1, "Bench", logged = listOf(1), group = 1), occurrence(2, "Row", group = 1), occurrence(3, "Squat"))
-        assertEquals("Row", currentExercise(workout, 1)?.name)
-        val back = session(occurrence(1, "Bench", logged = listOf(1), group = 1), occurrence(2, "Row", logged = listOf(1), group = 1))
-        assertEquals("Bench", currentExercise(back, 2)?.name)
+    @Test fun consecutiveExercisesNeverAlternate() {
+        val workout = session(occurrence(1, "Bench", logged = listOf(1)), occurrence(2, "Row"), occurrence(3, "Squat"))
+        assertEquals("Bench", currentExercise(workout, 1)?.name)
     }
 
     @Test fun unplannedExerciseIsDoneOnceASetIsLogged() {

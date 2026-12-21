@@ -5,7 +5,6 @@ import app.kinetic.workout.core.result.DomainError
 import app.kinetic.workout.core.result.fold
 import app.kinetic.workout.core.display.displayWeightToKg
 import app.kinetic.workout.domain.model.Exercise
-import app.kinetic.workout.domain.model.withNormalizedSupersets
 import app.kinetic.workout.domain.model.ExerciseInSession
 import app.kinetic.workout.domain.model.ExerciseTrackingType
 import app.kinetic.workout.domain.model.RecordedSet
@@ -520,7 +519,6 @@ class HistoricWorkoutEditorScreenModel(
         val updatedExercises = session.exercises
             .filter { it.order != exerciseOrder }
             .mapIndexed { idx, item -> item.copy(order = idx + 1) }
-            .withNormalizedSupersets()
         setInvalidDurationOrders(updatedExercises.filter { it.sessionExerciseId in invalidOccurrenceIds }.map { it.order }.toSet())
         setDraft(session.copy(exercises = updatedExercises))
         val removedId = session.exercises.firstOrNull { it.order == exerciseOrder }?.exercise?.id
@@ -786,7 +784,7 @@ class HistoricWorkoutEditorScreenModel(
         val byId = session.exercises.associateBy { it.sessionExerciseId }
         val reordered = sessionExerciseIds.mapIndexed { index, id ->
             byId.getValue(id).copy(order = index)
-        }.withNormalizedSupersets()
+        }
         val invalidIds = session.exercises.filter { it.order in invalidDurationOrders }.map { it.sessionExerciseId }.toSet()
         setInvalidDurationOrders(reordered.filter { it.sessionExerciseId in invalidIds }.map { it.order }.toSet())
         setDraft(session.copy(exercises = reordered))
