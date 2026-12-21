@@ -74,7 +74,9 @@ class AssistantAgentTest {
             listOf(
                 AgentEvent.Thinking(),
                 AgentEvent.TextDelta("Let me check."),
+                AgentEvent.ItemsAdded(expectedItems.take(1)),
                 AgentEvent.ToolRunning("Echoing"),
+                AgentEvent.ItemsAdded(expectedItems.subList(1, 2)),
                 AgentEvent.Thinking(),
                 AgentEvent.TextDelta("You said hi."),
                 AgentEvent.Completed(expectedItems),
@@ -105,7 +107,7 @@ class AssistantAgentTest {
                 AgentEvent.Thinking("Done"),
                 AgentEvent.TextDelta("Ok"),
             ),
-            events.dropLast(1),
+            events.dropLast(1).filterNot { it is AgentEvent.ItemsAdded },
         )
         assertIs<AgentEvent.Completed>(events.last())
     }
@@ -145,18 +147,19 @@ class AssistantAgentTest {
     }
 
     @Test
-    fun `a failure keeps the items completed before it`() = runTest {
+    fun `a failure keeps the items and text shown before it but not incomplete calls`() = runTest {
         val model = ScriptedModel(
             listOf(
                 listOf(call("echo", """{"text":"one"}"""), ModelEvent.Done),
-                listOf(ModelEvent.TextDelta("Par"), ModelEvent.Failed(AssistantFailure.Network)),
+                listOf(ModelEvent.TextDelta("Par"), call("echo", """{"te"""), ModelEvent.Failed(AssistantFailure.Network)),
             ),
         )
 
         val last = agent(model).run(emptyList(), approve = { true }).toList().last()
 
         assertEquals(AssistantFailure.Network, assertIs<AgentEvent.Failed>(last).reason)
-        assertEquals(2, last.items.size)
+        assertEquals(3, last.items.size)
+        assertEquals(ChatItem.Assistant("Par"), last.items.last())
     }
 
     @Test
@@ -173,6 +176,54 @@ class AssistantAgentTest {
         val outputs = completed.items.filterIsInstance<ChatItem.ToolResult>().map { it.output }
         assertEquals(3, outputs.size)
         assertTrue(outputs.all { it.startsWith("{\"error\"") }, outputs.toString())
+    }
+
+    @Test
+    fun `providers only see answered calls, valid arguments and no snapshots`() = runTest {
+        val model = ScriptedModel(listOf(listOf(ModelEvent.Done)))
+        val shown = ChatItem.ToolResult("b", "show", "{\"shown\":true}\n{\"title\":\"Big\",\"rows\":[]}")
+        val history = listOf(
+            ChatItem.User("Hi"),
+            ChatItem.Assistant("", listOf(ToolCall("a", "echo", "{\"text"), ToolCall("b", "show", "{}"))),
+            shown,
+            ChatItem.ToolResult("lost", "echo", "{}"),
+            ChatItem.Assistant(""),
+            ChatItem.User("Again"),
+        )
+
+        agent(model).run(history, approve = { true }).toList()
+
+        assertEquals(
+            listOf(
+                ChatItem.User("Hi"),
+                ChatItem.Assistant("", listOf(ToolCall("a", "echo", "{}"), ToolCall("b", "show", "{}"))),
+                ChatItem.ToolResult("a", "echo", STOPPED_CALL_OUTPUT),
+                shown.copy(output = "{\"shown\":true}"),
+                ChatItem.User("Again"),
+            ),
+            model.histories.single(),
+        )
+    }
+
+    @Test
+    fun `call ids reused between rounds keep their own results`() {
+        val items = listOf("one", "two").flatMap {
+            listOf(ChatItem.Assistant("", listOf(ToolCall("call_0", "echo", "{}"))), ChatItem.ToolResult("call_0", "echo", it))
+        }
+
+        assertEquals(items, items.withAnsweredCalls())
+    }
+
+    @Test
+    fun `an oversized visual is refused and not sent back`() = runTest {
+        val huge = """{"title":"${"x".repeat(30_000)}"}"""
+        val model = ScriptedModel(listOf(listOf(call("show", huge), ModelEvent.Done), listOf(ModelEvent.Done)))
+
+        agent(model).run(emptyList(), approve = { true }).toList()
+
+        val (call, result) = model.histories[1]
+        assertEquals("{}", assertIs<ChatItem.Assistant>(call).toolCalls.single().arguments)
+        assertTrue("Too large" in assertIs<ChatItem.ToolResult>(result).output)
     }
 
     @Test

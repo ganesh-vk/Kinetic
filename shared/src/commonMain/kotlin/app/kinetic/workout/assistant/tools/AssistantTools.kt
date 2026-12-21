@@ -91,7 +91,7 @@ internal fun toolError(message: String): String = buildJsonObject { put("error",
 internal fun DomainError.toolError(action: String): String = toolError("Could not $action (${this::class.simpleName}).")
 
 /** Typed access to model-supplied arguments; invalid values throw [ToolArgumentException]. */
-internal class ToolArgs(private val json: JsonObject) {
+internal class ToolArgs(val json: JsonObject) {
     fun string(name: String): String? = (json[name] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.ifEmpty { null }
 
     fun requireString(name: String): String = string(name) ?: throw ToolArgumentException("$name is required.")
