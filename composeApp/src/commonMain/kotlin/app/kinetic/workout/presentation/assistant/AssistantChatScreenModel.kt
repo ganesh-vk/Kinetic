@@ -29,9 +29,9 @@ class AssistantChatScreenModel(private val session: AssistantChatSession) : Scre
 
     fun deleteAll() = session.deleteAll()
 
-    fun approve() = session.approve()
+    fun approve(id: Long) = session.approve(id)
 
-    fun decline() = session.decline()
+    fun decline(id: Long) = session.decline(id)
 
     fun addImages(images: List<ChatImage>) = session.addImages(images)
 

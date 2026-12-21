@@ -11,6 +11,7 @@ import app.kinetic.workout.domain.usecase.measurement.MeasurementUseCases
 import kotlin.math.roundToLong
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.TimeZone
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -23,7 +24,7 @@ private const val DEFAULT_MEASUREMENT_LIMIT = 5
 private const val MAX_MEASUREMENT_LIMIT = 20
 private const val LENGTH_DECIMAL_SCALE = 10.0
 
-/** Read-only tools over the profile, templates, plans and body tracking. */
+/** Read-only tools over the profile, templates, routines and body tracking. */
 internal class LibraryTools(
     private val user: UserUseCases,
     private val templates: TemplateUseCases,
@@ -36,11 +37,11 @@ internal class LibraryTools(
         tool("get_profile", "The user's profile, units and training settings.", "Reading profile") { profile() },
         tool(
             "list_templates",
-            "Saved workout templates with their exercises and set/rep targets.",
+            "Saved templates (single workouts) with their exercises and set/rep targets. get_template has the full details.",
             "Reading templates",
             parameters("limit" to integerParam("Max templates, default 20, max 50.")),
         ) { args -> listTemplates(args.limit(DEFAULT_TEMPLATE_LIMIT, MAX_LIST_LIMIT)) },
-        tool("list_plans", "Training plans with their days and templates.", "Reading plans") { listPlans() },
+        tool("list_routines", "Routines: templates done in order. Shows length, deloads and which one is active.", "Reading routines") { listRoutines() },
         tool(
             "get_bodyweight_history",
             "Recent bodyweight entries, newest first.",
@@ -108,24 +109,28 @@ internal class LibraryTools(
         )
     }
 
-    private suspend fun listPlans(): ToolAction {
+    private suspend fun listRoutines(): ToolAction {
         val all = plans.getAll().first()
+        val activeId = activeRoutine(all, user.preferencesOrDefault().workout.selectedPlanId)?.id
         return ToolAction.Done(
             toolResult {
-                putJsonArray("plans") {
+                putJsonArray("routines") {
                     all.forEach { plan ->
                         addJsonObject {
                             put("id", plan.id)
                             put("name", plan.name)
-                            put("archived", plan.isArchived)
-                            plan.durationWeeks?.let { put("weeks", it) }
-                            putJsonArray("days") {
+                            plan.description?.let { put("description", it) }
+                            if (plan.id == activeId) put("active", true)
+                            if (plan.isArchived) put("archived", true)
+                            plan.durationWeeks?.let { put("weeks", it) } ?: put("indefinite", true)
+                            if (plan.deloadWeeks.isNotEmpty()) putJsonArray("deload_weeks") { plan.deloadWeeks.sorted().forEach { add(it) } }
+                            plan.periodicDeloadEveryWeeks?.let { put("deload_every_weeks", it) }
+                            putJsonArray("workouts") {
                                 plan.days.forEach { day ->
                                     addJsonObject {
-                                        put("day", day.dayNumber)
-                                        day.label?.let { put("label", it) }
+                                        put("position", day.dayNumber)
                                         day.template?.let { put("template_id", it.id) }
-                                        day.template?.let { put("template_name", it.name) }
+                                        put("name", day.template?.name ?: "Empty slot")
                                     }
                                 }
                             }

@@ -116,8 +116,25 @@ sealed interface ChatItem {
     data class ToolResult(val callId: String, val name: String, val output: String) : ChatItem
 }
 
-/** A write the model wants to make. [summary] is short user-facing copy, e.g. "Log bodyweight 80 kg". */
-data class ToolApproval(val toolName: String, val summary: String)
+/**
+ * A write the model wants to make. [summary] is short user-facing copy, e.g. "Log bodyweight 80 kg". Larger writes
+ * add a [title], e.g. "Create routine", and a [preview] of everything that would be saved or changed.
+ */
+data class ToolApproval(
+    val toolName: String,
+    val summary: String,
+    val title: String? = null,
+    val kind: ApprovalKind = ApprovalKind.Normal,
+    val preview: List<ApprovalSection> = emptyList(),
+)
+
+/** [Destructive] writes delete one item and are confirmed with a red Delete button. */
+enum class ApprovalKind { Normal, Destructive }
+
+data class ApprovalSection(val heading: String? = null, val rows: List<ApprovalRow>)
+
+/** One preview line. [before] is set only for changes, which read "before → detail". */
+data class ApprovalRow(val label: String, val detail: String? = null, val before: String? = null)
 
 sealed interface AgentEvent {
     data class TextDelta(val text: String) : AgentEvent
