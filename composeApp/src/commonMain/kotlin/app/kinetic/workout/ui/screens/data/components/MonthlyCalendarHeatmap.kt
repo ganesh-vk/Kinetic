@@ -89,7 +89,7 @@ fun MonthlyCalendarHeatmap(
 }
 
 @Composable
-private fun MonthCalendarGrid(
+internal fun MonthCalendarGrid(
     month: ReportMonth,
     workoutDates: Set<LocalDate>,
     firstDayOfWeek: FirstDayOfWeek,

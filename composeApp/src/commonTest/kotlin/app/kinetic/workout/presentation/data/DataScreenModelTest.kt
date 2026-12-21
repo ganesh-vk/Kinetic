@@ -12,7 +12,7 @@ import app.kinetic.workout.domain.model.ExerciseInSession
 import app.kinetic.workout.domain.model.Equipment
 import app.kinetic.workout.domain.model.ExerciseTrackingType
 import app.kinetic.workout.domain.model.SetType
-import app.kinetic.workout.presentation.exercise.ExerciseProgressionMetric
+import app.kinetic.workout.domain.stats.ExerciseProgressionMetric
 import app.kinetic.workout.domain.model.RecordedSet
 import app.kinetic.workout.domain.model.SessionStatus
 import app.kinetic.workout.domain.model.User
