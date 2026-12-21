@@ -2,6 +2,7 @@ package app.kinetic.workout.domain.usecase.plan
 
 import app.kinetic.workout.core.result.AppResult
 import app.kinetic.workout.domain.model.WorkoutPlan
+import app.kinetic.workout.domain.model.WorkoutTemplate
 import app.kinetic.workout.domain.repository.WorkoutPlanRepository
 import kotlinx.coroutines.flow.Flow
 
@@ -20,7 +21,9 @@ class GetPlanByIdUseCase(
 class CreatePlanUseCase(
     private val repository: WorkoutPlanRepository,
 ) {
-    suspend operator fun invoke(plan: WorkoutPlan): AppResult<Unit> = repository.createPlan(plan)
+    suspend operator fun invoke(plan: WorkoutPlan, newTemplates: List<WorkoutTemplate> = emptyList()): AppResult<Unit> =
+        if (newTemplates.isEmpty()) repository.createPlan(plan)
+        else repository.createPlanWithNewTemplates(plan, newTemplates)
 }
 
 class UpdatePlanUseCase(

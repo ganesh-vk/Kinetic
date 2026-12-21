@@ -12,6 +12,8 @@ import app.kinetic.workout.data.local.dao.WorkoutTemplateDao
 import app.kinetic.workout.data.local.dao.toDomain
 import app.kinetic.workout.data.mapper.toEntity
 import app.kinetic.workout.domain.model.WorkoutPlan
+import app.kinetic.workout.domain.model.WorkoutTemplate
+import app.kinetic.workout.domain.model.withNormalizedSupersets
 import app.kinetic.workout.domain.repository.WorkoutPlanRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -20,7 +22,6 @@ private const val PLAN_TAG = "WorkoutPlanRepository"
 
 class WorkoutPlanRepositoryImpl(
     private val planDao: WorkoutPlanDao,
-    @Suppress("UnusedPrivateProperty")
     private val templateDao: WorkoutTemplateDao,
     @Suppress("UnusedPrivateProperty")
     private val exerciseDao: ExerciseDao,
@@ -45,7 +46,9 @@ class WorkoutPlanRepositoryImpl(
             AppResult.Error(DomainError.StorageError)
         }
 
-    override suspend fun createPlan(plan: WorkoutPlan): AppResult<Unit> =
+    override suspend fun createPlan(plan: WorkoutPlan): AppResult<Unit> = createPlanWithNewTemplates(plan, emptyList())
+
+    override suspend fun createPlanWithNewTemplates(plan: WorkoutPlan, newTemplates: List<WorkoutTemplate>): AppResult<Unit> =
         runCatchingCancellable {
             writeCoordinator.withWrite {
                 val trimmedName = plan.name.trim()
@@ -58,13 +61,42 @@ class WorkoutPlanRepositoryImpl(
                 }
                 val entity = plan.copy(name = trimmedName).toEntity()
                 val dayEntities = plan.days.map { it.toEntity(plan.id) }
-                planDao.insertPlanWithDays(entity, dayEntities)
+                if (newTemplates.isEmpty()) {
+                    planDao.insertPlanWithDays(entity, dayEntities)
+                } else {
+                    newTemplatesError(plan, newTemplates)?.let { return@withWrite AppResult.Error(it) }
+                    planDao.insertPlanWithNewTemplates(
+                        plan = entity,
+                        days = dayEntities,
+                        templates = newTemplates.map { it.copy(name = it.name.trim()).toEntity() },
+                        exercises = newTemplates.flatMap { template ->
+                            template.exercises.withNormalizedSupersets().map { it.toEntity(template.id) }
+                        },
+                        setTargets = newTemplates.flatMap { template ->
+                            template.exercises.flatMap { item -> item.setTargets.map { it.toEntity(template.id, item.order) } }
+                        },
+                    )
+                }
                 AppResult.Success(Unit)
             }
         }.getOrElse {
             logger?.repositoryFailure(PLAN_TAG, "Failed to create plan", it)
             AppResult.Error(DomainError.StorageError)
         }
+
+    /** Plan days have no template foreign key, so references to existing templates are checked here. */
+    private suspend fun newTemplatesError(plan: WorkoutPlan, newTemplates: List<WorkoutTemplate>): DomainError? {
+        val newIds = newTemplates.map { it.id }
+        val existingIds = plan.days.mapNotNull { it.template?.id }.distinct() - newIds.toSet()
+        val names = newTemplates.map { it.name.trim().lowercase() }
+        return when {
+            newTemplates.any { it.name.isBlank() } -> DomainError.TemplateError.InvalidName
+            names.distinct().size != names.size || newTemplates.any { templateDao.getTemplateByName(it.name.trim()) != null } ->
+                DomainError.TemplateError.AlreadyExists
+            existingIds.any { templateDao.getTemplateById(it) == null } -> DomainError.TemplateError.NotFound
+            else -> null
+        }
+    }
 
     override suspend fun updatePlan(plan: WorkoutPlan): AppResult<Unit> =
         runCatchingCancellable {
