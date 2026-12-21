@@ -19,12 +19,9 @@ internal object KineticBackupCodec {
         ignoreUnknownKeys = false
     }
 
-    fun encode(backup: KineticBackup): String {
-        val export = if (backup.templateExercises.any { it.supersetGroup != null } ||
-            backup.sessionExercises.any { it.supersetGroup != null }
-        ) {
-            backup.copy(version = KINETIC_BACKUP_SUPERSET_VERSION)
-        } else if (backup.recordedSets.any { it.bodyweightKg != null }) {
+    fun encode(source: KineticBackup): String {
+        val backup = source.withoutLegacySupersetGroups()
+        val export = if (backup.recordedSets.any { it.bodyweightKg != null }) {
             backup.copy(version = KINETIC_BACKUP_BODYWEIGHT_VERSION)
         } else if (backup.workoutSessions.any { it.photoUris.isNotEmpty() }) {
             backup.copy(version = KINETIC_BACKUP_PHOTO_VERSION)
@@ -39,11 +36,11 @@ internal object KineticBackupCodec {
         val version = runCatching {
             json.parseToJsonElement(contents).jsonObject["version"]?.jsonPrimitive?.intOrNull
         }.getOrNull() ?: return KineticBackupDecodeResult.Invalid
-        if (version !in KINETIC_BACKUP_VERSION..KINETIC_BACKUP_SUPERSET_VERSION) return KineticBackupDecodeResult.UnsupportedVersion
+        if (version !in KINETIC_BACKUP_VERSION..KINETIC_BACKUP_LEGACY_SUPERSET_VERSION) return KineticBackupDecodeResult.UnsupportedVersion
         val backup = runCatching { json.decodeFromString<KineticBackup>(contents) }.getOrNull()
             ?: return KineticBackupDecodeResult.Invalid
         return if (KineticBackupValidator.isValid(backup)) {
-            KineticBackupDecodeResult.Success(backup)
+            KineticBackupDecodeResult.Success(backup.withoutLegacySupersetGroups())
         } else {
             KineticBackupDecodeResult.Invalid
         }

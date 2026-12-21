@@ -39,7 +39,7 @@ class HevyImporterTest {
         assertEquals(null, prepared.templates.single().exercises.single().notes)
     }
     @Test
-    fun superset_ids_become_groups_in_sessions_and_inferred_templates() = runTest {
+    fun superset_ids_are_ignored_and_every_exercise_is_imported_in_order() = runTest {
         val importer = HevyImporter(HevyCsvParser(), FakeExerciseRepository(emptyList()), FakeSessionRepository())
         fun workout(day: Int) = listOf(
             "\"Upper\",\"$day Jun 2026, 08:05\",\"$day Jun 2026, 09:05\",\"Bench Press\",\"0\",0,normal,70,5",
@@ -53,10 +53,11 @@ class HevyImporterTest {
             TimeZone.UTC,
         )
 
-        // A superset id used by one exercise only is not a superset.
-        assertEquals(listOf(1, 1, null, null), prepared.sessions.first().exercises.map { it.supersetGroup })
-        assertEquals(listOf(1, 1, null, null), prepared.templates.single().exercises.map { it.supersetGroup })
-        assertTrue(prepared.warnings.none { "Superset" in it })
+        val names = listOf("Bench Press", "Cable Row", "Curl", "Plank")
+        assertEquals(2, prepared.sessions.size)
+        prepared.sessions.forEach { session -> assertEquals(names, session.exercises.map { it.exercise.name }) }
+        assertEquals(names, prepared.templates.single().exercises.map { it.exercise.name })
+        assertTrue(prepared.warnings.isEmpty())
     }
 
     @Test

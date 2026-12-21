@@ -13,7 +13,6 @@ import app.kinetic.workout.domain.model.planshare.PlanShareDay
 import app.kinetic.workout.domain.model.planshare.PlanSharePlan
 
 import app.kinetic.workout.domain.model.planshare.KineticPlanShare
-import app.kinetic.workout.domain.model.planshare.KINETIC_PLAN_SHARE_VERSION
 import app.kinetic.workout.domain.model.planshare.KINETIC_PLAN_SHARE_PERIODIC_VERSION
 
 import app.kinetic.workout.domain.model.Equipment
@@ -30,7 +29,6 @@ import app.kinetic.workout.domain.model.TemplateSetTarget
 import app.kinetic.workout.domain.model.WorkoutPlan
 import app.kinetic.workout.domain.model.WorkoutPlanDay
 import app.kinetic.workout.domain.model.WorkoutTemplate
-import app.kinetic.workout.domain.model.withNormalizedSupersets
 import app.kinetic.workout.domain.model.preferences.WeightUnit
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.datetime.Clock
@@ -49,13 +47,8 @@ fun WorkoutPlan.toKineticPlanShare(): KineticPlanShare {
             if (item.exercise.id !in exercises) exercises[item.exercise.id] = item.exercise
         }
     }
-    val shareTemplates = templates.values.map { it.toPlanShareTemplate() }
     return KineticPlanShare(
-        version = when {
-            shareTemplates.any { template -> template.exercises.any { it.supersetGroup != null } } -> KINETIC_PLAN_SHARE_VERSION
-            periodicDeloadEveryWeeks != null -> KINETIC_PLAN_SHARE_PERIODIC_VERSION
-            else -> 1
-        },
+        version = if (periodicDeloadEveryWeeks != null) KINETIC_PLAN_SHARE_PERIODIC_VERSION else 1,
         plan = PlanSharePlan(
             id = id,
             name = name,
@@ -73,7 +66,7 @@ fun WorkoutPlan.toKineticPlanShare(): KineticPlanShare {
             },
         ),
         exercises = exercises.values.map { it.toPlanShareExercise() },
-        templates = shareTemplates,
+        templates = templates.values.map { it.toPlanShareTemplate() },
     )
 }
 
@@ -100,7 +93,7 @@ fun WorkoutTemplate.toPlanShareTemplate(): PlanShareTemplate = PlanShareTemplate
     estimatedDurationSeconds = estimatedDuration?.inWholeSeconds,
     notes = notes,
     // The template editor stores one-based orders; the share format requires zero-based contiguous ones.
-    exercises = exercises.sortedBy { it.order }.withNormalizedSupersets()
+    exercises = exercises.sortedBy { it.order }
         .mapIndexed { index, item -> item.toPlanShareTemplateExercise(index) },
 )
 
@@ -120,7 +113,6 @@ private fun ExerciseInTemplate.toPlanShareTemplateExercise(order: Int): PlanShar
     progressionMaxReps = progressionMaxReps,
     progressionIncrementKg = progressionIncrementKg,
     progressionPercentage = progressionPercentage,
-    supersetGroup = supersetGroup,
 )
 
 private fun SetType.toTransferName(): String = when (this) {
@@ -177,9 +169,8 @@ fun PlanShareTemplate.toDomain(
             progressionMaxReps = item.progressionMaxReps,
             progressionIncrementKg = item.progressionIncrementKg,
             progressionPercentage = item.progressionPercentage,
-            supersetGroup = item.supersetGroup,
         )
-    }.withNormalizedSupersets(),
+    },
     estimatedDuration = estimatedDurationSeconds?.seconds,
     notes = notes,
 )

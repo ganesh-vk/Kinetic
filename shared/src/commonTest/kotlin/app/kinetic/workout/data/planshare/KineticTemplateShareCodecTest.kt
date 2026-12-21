@@ -9,6 +9,7 @@ import app.kinetic.workout.domain.model.WorkoutPlanDay
 import app.kinetic.workout.domain.model.WorkoutTemplate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlinx.datetime.Instant
@@ -62,18 +63,24 @@ class KineticTemplateShareCodecTest {
     }
 
     @Test
-    fun `grouped templates use version two and ungrouped stay version one`() {
-        assertTrue(KineticTemplateShareCodec.encode(template).contains("\"version\":1"))
+    fun `version two files with superset groups still import and re-export as version one`() {
         val exercise = template.exercises.single()
-        val grouped = template.copy(exercises = listOf(
-            exercise.copy(supersetGroup = 1),
-            exercise.copy(exercise = Exercise(id = "custom-2", name = "Second lift"), order = 1, supersetGroup = 1),
+        val two = template.copy(exercises = listOf(
+            exercise, exercise.copy(exercise = Exercise(id = "custom-2", name = "Second lift"), order = 1),
         ))
-        val encoded = KineticTemplateShareCodec.encode(grouped)
-        assertTrue(encoded.contains("\"version\":2"))
-        val share = assertIs<TemplateShareDecodeResult.Success>(KineticTemplateShareCodec.decode(encoded)).share
-        assertEquals(listOf(1, 1), share.template.exercises.map { it.supersetGroup })
-        assertIs<TemplateShareDecodeResult.Invalid>(KineticTemplateShareCodec.decode(encoded.replace("\"version\":2", "\"version\":1")))
+        val current = KineticTemplateShareCodec.encode(two)
+        assertTrue(current.contains("\"version\":1"))
+        assertFalse(current.contains("supersetGroup"))
+        val old = current.replace("\"version\":1", "\"version\":2")
+            .replace("\"progressionPercentage\":null", "\"progressionPercentage\":null,\"supersetGroup\":1")
+        assertTrue(old.contains("\"supersetGroup\":1"))
+
+        val share = assertIs<TemplateShareDecodeResult.Success>(KineticTemplateShareCodec.decode(old)).share
+        val imported = share.template.toDomain(share.exercises.associate { it.id to it.toDomain() })
+
+        assertEquals(listOf("custom-1", "custom-2"), imported.exercises.map { it.exercise.id })
+        assertEquals(two.exercises.map { it.setTargets }, imported.exercises.map { it.setTargets })
+        assertEquals(current, KineticTemplateShareCodec.encode(imported))
     }
 
     @Test

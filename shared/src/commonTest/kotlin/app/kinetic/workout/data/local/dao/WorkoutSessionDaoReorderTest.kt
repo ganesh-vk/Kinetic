@@ -66,22 +66,23 @@ class WorkoutSessionDaoReorderTest {
     }
 
     @Test
-    fun `moving an exercise out of its superset removes it and dissolves a single member group`() = kotlinx.coroutines.test.runTest {
+    fun `rows holding a legacy superset group reorder and replace like any other`() = kotlinx.coroutines.test.runTest {
         val dao = FakeWorkoutSessionDao(
             sessionId = "session-1",
             rows = listOf(
                 row(id = 11, exerciseId = "exercise-a", order = 0, group = 4),
                 row(id = 22, exerciseId = "exercise-b", order = 1, group = 4),
-                row(id = 33, exerciseId = "exercise-c", order = 2, group = 4),
-                row(id = 44, exerciseId = "exercise-d", order = 3),
+                row(id = 33, exerciseId = "exercise-c", order = 2),
             ),
         )
 
-        assertTrue(dao.reorderExercisesAtomically("session-1", listOf(11L, 22L, 44L, 33L)))
-        assertEquals(mapOf(11L to 1, 22L to 1, 44L to null, 33L to null), dao.rows.associate { it.id to it.supersetGroup })
+        assertTrue(dao.reorderExercisesAtomically("session-1", listOf(11L, 33L, 22L)))
+        assertEquals(listOf(11L, 33L, 22L), dao.rows.sortedBy { it.exerciseOrder }.map { it.id })
 
-        assertTrue(dao.reorderExercisesAtomically("session-1", listOf(11L, 44L, 22L, 33L)))
-        assertTrue(dao.rows.all { it.supersetGroup == null })
+        assertTrue(dao.swapExerciseAtomically("session-1", 0, row(id = 0, exerciseId = "exercise-d", order = 0)))
+        val replacement = dao.rows.single { it.exerciseOrder == 0 }
+        assertEquals("exercise-d", replacement.exerciseId)
+        assertEquals(null, replacement.supersetGroup)
     }
 
     private fun row(id: Long, exerciseId: String, order: Int, group: Int? = null) = SessionExerciseEntity(
@@ -182,7 +183,11 @@ private class FakeWorkoutSessionDao(
 
     override suspend fun insertExercisesRaw(exercises: List<SessionExerciseEntity>) = error("unused")
 
-    override suspend fun insertExerciseRaw(exercise: SessionExerciseEntity): Long = error("unused")
+    override suspend fun insertExerciseRaw(exercise: SessionExerciseEntity): Long {
+        val id = rows.maxOf { it.id } + 1
+        rows = rows + exercise.copy(id = id)
+        return id
+    }
 
     override suspend fun insertSetsRaw(sets: List<RecordedSetEntity>) = error("unused")
 
@@ -207,7 +212,10 @@ private class FakeWorkoutSessionDao(
 
     override suspend fun deleteExercisesForSessionRaw(sessionId: String): Int = error("unused")
 
-    override suspend fun deleteExerciseByOrderRaw(sessionId: String, exerciseOrder: Int): Int = error("unused")
+    override suspend fun deleteExerciseByOrderRaw(sessionId: String, exerciseOrder: Int): Int {
+        rows = rows.filterNot { it.exerciseOrder == exerciseOrder }
+        return 1
+    }
 
     override suspend fun updateExerciseOrderRaw(exerciseRowId: Long, newOrder: Int) {
         check(temporaryOrdersApplied)
@@ -215,10 +223,6 @@ private class FakeWorkoutSessionDao(
         rows = rows.map { row ->
             if (row.id == exerciseRowId) row.copy(exerciseOrder = newOrder) else row
         }
-    }
-
-    override suspend fun updateSupersetGroupRaw(exerciseRowId: Long, group: Int?) {
-        rows = rows.map { row -> if (row.id == exerciseRowId) row.copy(supersetGroup = group) else row }
     }
 
     override suspend fun moveExerciseOrdersToTemporaryValuesRaw(sessionId: String) {

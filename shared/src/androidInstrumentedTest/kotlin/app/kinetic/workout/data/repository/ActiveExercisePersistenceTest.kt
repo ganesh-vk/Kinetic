@@ -567,6 +567,43 @@ class ActiveExercisePersistenceTest {
         assertEquals(session.version, reloaded.version)
     }
 
+    @Test
+    fun legacySupersetGroupsNeverBlockStartReorderReplaceEditOrFinish() = runBlocking {
+        val db = openDatabase()
+        val repo = repository(db)
+        val seeded = seedAndStart(repo)
+        assertTrue(repo.deleteSession(seeded.sessionId) is AppResult.Success)
+        setLegacyGroups(db)
+        val templates = WorkoutTemplateRepositoryImpl(db.workoutTemplateDao(), db.exerciseDao())
+        val template = (templates.getTemplateById("template") as AppResult.Success).data
+        val started = (repo.startSession("template", "Workout") as AppResult.Success).data
+        suspend fun groups() = db.workoutSessionDao().getExercisesForSession(started.sessionId).map { it.supersetGroup }
+        assertEquals(listOf(null, null), groups())
+
+        setLegacyGroups(db)
+        val ids = started.exercises.map { it.sessionExerciseId }
+        assertTrue(repo.reorderExercises(started.sessionId, ids.reversed()) is AppResult.Success)
+        assertEquals(ids.reversed(), repo.getActiveSession()!!.exercises.map { it.sessionExerciseId })
+        assertTrue(repo.swapExerciseInSession(started.sessionId, 0, "bench") is AppResult.Success)
+        assertEquals(null, groups().first())
+        val active = repo.getActiveSession()!!
+        assertTrue(repo.updateSession(active.copy(exercises = active.exercises.map { it.copy(notes = "Edited") })) is AppResult.Success)
+        assertEquals(listOf(null, null), groups())
+
+        setLegacyGroups(db)
+        assertTrue(repo.logSet(started.sessionId, 0, RecordedSet(id = 1, reps = 8, weightKg = 60.0)) is AppResult.Success)
+        assertTrue(repo.completeReviewedSession(started.sessionId, NOW + 60.seconds, "Workout", null,
+            template = template, expectedTemplate = template) is AppResult.Success)
+        assertEquals(listOf(null, null), db.workoutTemplateDao().getExercisesForTemplate("template").map { it.supersetGroup })
+    }
+
+    private suspend fun setLegacyGroups(db: KineticDatabase) = db.useWriterConnection { connection ->
+        connection.immediateTransaction {
+            usePrepared("UPDATE template_exercises SET superset_group = 1") { it.step() }
+            usePrepared("UPDATE session_exercises SET superset_group = 1") { it.step() }
+        }
+    }
+
     private fun openDatabase() = Room.databaseBuilder<KineticDatabase>(context, DATABASE_NAME)
         .setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(Dispatchers.IO).build().also { database = it }
 

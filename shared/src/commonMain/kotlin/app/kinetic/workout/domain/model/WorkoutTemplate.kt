@@ -24,8 +24,6 @@ data class ExerciseInTemplate(
     /** Canonical kilograms, never display-unit pounds. */
     val progressionIncrementKg: Double? = null,
     val progressionPercentage: Double? = null,
-    /** Consecutive exercises sharing a value form a superset; null is ungrouped. */
-    val supersetGroup: Int? = null,
 )
 
 /** The configured rule in one place for the progression engine and editor. */
@@ -93,7 +91,6 @@ fun WorkoutSession.toWorkoutTemplate(
                 targetWeightKg = workingSet?.entryWeightKg(exerciseInSession.exercise) ?: exerciseInSession.targetWeightKg,
                 restBetweenSets = exerciseInSession.restBetweenSets,
                 notes = exerciseInSession.notes,
-                supersetGroup = exerciseInSession.supersetGroup,
                 setTargets = exerciseInSession.sets
                     .mapIndexed { setIndex, set ->
                         TemplateSetTarget(
@@ -109,7 +106,7 @@ fun WorkoutSession.toWorkoutTemplate(
                         )
                     },
             )
-        }.withNormalizedSupersets(),
+        },
         estimatedDuration = actualDuration,
         notes = notes,
     )

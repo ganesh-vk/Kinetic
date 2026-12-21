@@ -94,6 +94,29 @@ class AppDataPersistenceTest {
     }
 
     @Test
+    fun legacySupersetGroupsAreDroppedFromExportsAndOldBackups() = runBlocking {
+        val db = openDatabase()
+        insertCompleteUserGraph(db)
+        db.useWriterConnection { connection ->
+            connection.immediateTransaction {
+                usePrepared("UPDATE template_exercises SET superset_group = 1") { it.step() }
+                usePrepared("UPDATE session_exercises SET superset_group = 1") { it.step() }
+            }
+        }
+        val repo = appDataRepository(db)
+        val exported = (repo.exportBackup() as AppResult.Success).data
+        assertTrue(exported.contains("\"version\":1"))
+        assertTrue(!exported.contains("supersetGroup"))
+
+        val old = exported.replaceFirst("\"version\":1", "\"version\":5")
+            .replace("\"restBetweenSetsSeconds\":", "\"supersetGroup\":1,\"restBetweenSetsSeconds\":")
+        assertTrue(old.contains("supersetGroup"))
+        assertTrue(repo.restoreBackup(old) is AppResult.Success)
+        assertTrue(db.appDataDao().getAllTemplateExercises().all { it.supersetGroup == null })
+        assertTrue(db.appDataDao().getAllSessionExercises().all { it.supersetGroup == null })
+    }
+
+    @Test
     fun fullBackupRoundTripPreservesRelationshipsAndInvalidRestoreIsAtomic() = runBlocking {
         val database = openDatabase()
         val sessionExerciseId = insertCompleteUserGraph(database)

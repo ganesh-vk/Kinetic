@@ -19,7 +19,7 @@ internal object KineticBackupValidator {
 
     fun isValid(backup: KineticBackup): Boolean = runCatching {
         require(backup.format == "kinetic-backup")
-        require(backup.version in KINETIC_BACKUP_VERSION..KINETIC_BACKUP_SUPERSET_VERSION)
+        require(backup.version in KINETIC_BACKUP_VERSION..KINETIC_BACKUP_LEGACY_SUPERSET_VERSION)
         require(backup.users.size == 1)
         validateIdentifiers(backup)
         validateContent(backup)
@@ -181,7 +181,7 @@ internal object KineticBackupValidator {
     }
 
     private fun validateWorkoutContent(backup: KineticBackup) {
-        backup.templateExercises.forEach { validateTemplateExercise(it, backup.version) }
+        backup.templateExercises.forEach { validateTemplateExercise(it) }
         backup.templateSetTargets.forEach { require(it.setType.uppercase() in SET_TYPES) }
         backup.workoutSessions.forEach {
             val status = SessionStatus.valueOf(it.status)
@@ -190,10 +190,7 @@ internal object KineticBackupValidator {
             require(status == SessionStatus.IN_PROGRESS || it.endedAt != null)
         }
         require(backup.workoutSessions.count { it.status == SessionStatus.IN_PROGRESS.name } <= 1)
-        backup.sessionExercises.forEach {
-            require(it.targetWeightKg?.isFinite() != false)
-            requireSupersetGroup(it.supersetGroup, backup.version)
-        }
+        backup.sessionExercises.forEach { require(it.targetWeightKg?.isFinite() != false) }
         backup.sessionPlannedSetTargets.forEach { require(it.setType.uppercase() in SET_TYPES) }
         val trackingTypesBySessionExerciseId = backup.sessionExercises.associate { sessionExercise ->
             sessionExercise.id to backup.exercises
@@ -219,9 +216,8 @@ internal object KineticBackupValidator {
     }
 
     @Suppress("CyclomaticComplexMethod")
-    private fun validateTemplateExercise(exercise: TemplateExerciseEntity, version: Int) {
+    private fun validateTemplateExercise(exercise: TemplateExerciseEntity) {
         require(exercise.targetWeightKg?.isFinite() != false)
-        requireSupersetGroup(exercise.supersetGroup, version)
         val progressionType = runCatching { ProgressionType.valueOf(exercise.progressionType.uppercase()) }.getOrNull()
         require(progressionType != null)
         require(exercise.progressionIncrementKg?.let { value -> value.isFinite() } != false)
@@ -243,10 +239,6 @@ internal object KineticBackupValidator {
                     exercise.progressionMinReps == null && exercise.progressionMaxReps == null,
             )
         }
-    }
-
-    private fun requireSupersetGroup(group: Int?, version: Int) {
-        require(group == null || (group > 0 && version >= KINETIC_BACKUP_SUPERSET_VERSION))
     }
 
     private fun requireStringArray(contents: String) {

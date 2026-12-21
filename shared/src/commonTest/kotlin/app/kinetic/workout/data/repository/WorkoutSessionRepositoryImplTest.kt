@@ -393,40 +393,68 @@ class WorkoutSessionRepositoryImplTest {
     }
 
     @Test
-    fun `starting a template copies supersets and active edits keep them contiguous`() = kotlinx.coroutines.test.runTest {
-        val exercise = Exercise(id = "exercise-1", name = "Bench Press", createdAt = now, updatedAt = now)
-        val sessionDao = FakeWorkoutSessionDao()
-        fun templateExercise(order: Int, group: Int?) = TemplateExerciseEntity(
-            templateId = "template-1", exerciseId = exercise.id, exerciseOrder = order, targetSets = 1,
-            targetReps = 8, targetWeightKg = null, restBetweenSetsSeconds = 90, notes = null, supersetGroup = group,
-        )
-        val repository = testRepository(
-            sessionDao = sessionDao,
-            exerciseDao = WorkoutSessionFakeExerciseDao(exercise.toEntity()),
-            templateDao = FakeWorkoutTemplateDao(
-                template = WorkoutTemplateEntity("template-1", "Push Day", null, null, null),
-                // A stored singleton group is not a superset and starts ungrouped.
-                exercises = listOf(templateExercise(0, 7), templateExercise(1, 7), templateExercise(2, null), templateExercise(3, 9)),
-            ),
-            clockProvider = WorkoutSessionFixedClock(now),
-        )
+    @Suppress("LongMethod") // One legacy template followed from start through edit and reviewed finish.
+    fun `legacy grouped rows start edit and finish without a conflict and are written back ungrouped`() =
+        kotlinx.coroutines.test.runTest {
+            val exercise = Exercise(id = "exercise-1", name = "Bench Press", createdAt = now, updatedAt = now)
+            val templateEntity = WorkoutTemplateEntity("template-1", "Push Day", null, null, null)
+            val templateRows = listOf(0, 1).map { order ->
+                TemplateExerciseEntity(
+                    templateId = "template-1", exerciseId = exercise.id, exerciseOrder = order, targetSets = 1,
+                    targetReps = 8, targetWeightKg = null, restBetweenSetsSeconds = 90, notes = null, supersetGroup = 7,
+                )
+            }
+            val targets = listOf(target(1, "NORMAL", 8, 0), target(1, "NORMAL", 8, 1))
+            val sessionDao = FakeWorkoutSessionDao()
+            sessionDao.insertTemplateForImport(templateEntity)
+            val repository = testRepository(
+                sessionDao,
+                WorkoutSessionFakeExerciseDao(exercise.toEntity()),
+                FakeWorkoutTemplateDao(templateEntity, templateRows, targets),
+                WorkoutSessionFixedClock(now),
+            )
+            val loaded = templateEntity.toDomain(
+                templateRows.mapIndexed { index, row -> row.toDomain(exercise, listOf(targets[index].toDomain())) },
+            )
+            val started = assertIs<AppResult.Success<WorkoutSession>>(
+                repository.startSession(templateId = "template-1", name = "Push Day"),
+            ).data
+            suspend fun groups() = sessionDao.getExercisesForSession(started.sessionId).map { it.supersetGroup }
+            assertEquals(listOf<Int?>(null, null), groups())
 
-        val session = assertIs<AppResult.Success<WorkoutSession>>(
-            repository.startSession(templateId = "template-1", name = "Push Day"),
-        ).data
-        assertEquals(listOf(1, 1, null, null), session.exercises.map { it.supersetGroup })
+            // A workout already in progress before the update still holds groups in its rows.
+            sessionDao.setLegacySupersetGroup(3)
+            val active = assertIs<AppResult.Success<WorkoutSession>>(repository.getSessionById(started.sessionId)).data
+            val edited = active.copy(exercises = active.exercises.map { it.copy(notes = "Edited") })
+            assertIs<AppResult.Success<WorkoutSession>>(repository.updateSession(edited))
+            assertEquals(listOf<Int?>(null, null), groups())
 
-        val ids = session.exercises.map { it.sessionExerciseId }
-        val joined = assertIs<AppResult.Success<WorkoutSession>>(
-            repository.updateSupersetGroups(session.sessionId, mapOf(ids[2] to 1)),
-        ).data
-        assertEquals(listOf(1, 1, 1, null), joined.exercises.map { it.supersetGroup })
+            sessionDao.setLegacySupersetGroup(3)
+            assertIs<AppResult.Success<WorkoutSession>>(
+                repository.logSet(started.sessionId, 0, RecordedSet(id = 1, reps = 8, weightKg = 60.0)),
+            )
+            val completed = repository.completeReviewedSession(
+                started.sessionId, now + 60.seconds, "Push Day", null, template = loaded, expectedTemplate = loaded,
+            )
+            assertEquals(SessionStatus.COMPLETED, assertIs<AppResult.Success<WorkoutSession>>(completed).data.status)
+            assertEquals(listOf<Int?>(null, null), sessionDao.importedTemplateExercises.map { it.supersetGroup })
+        }
 
-        val split = assertIs<AppResult.Success<WorkoutSession>>(
-            repository.updateSupersetGroups(session.sessionId, mapOf(ids[1] to null)),
-        ).data
-        assertEquals(listOf(null, null, null, null), split.exercises.map { it.supersetGroup })
-        assertIs<AppResult.Error>(repository.updateSupersetGroups(session.sessionId, mapOf(999L to 1)))
+    @Test
+    fun `saving a template with legacy grouped rows writes them ungrouped`() = kotlinx.coroutines.test.runTest {
+        val dao = InMemoryTemplateDao()
+        val exercise = Exercise("exercise", "Exercise")
+        val entity = WorkoutTemplateEntity("template", "Template", null, null, null)
+        dao.templates["template"] = entity
+        dao.exercises = listOf(0, 1).map { order ->
+            ExerciseInTemplate(exercise, order).toEntity("template").copy(supersetGroup = 2)
+        }
+        val repository = WorkoutTemplateRepositoryImpl(dao, WorkoutSessionFakeExerciseDao(exercise.toEntity()))
+        val loaded = entity.toDomain(dao.exercises.map { it.toDomain(exercise) })
+
+        assertEquals(AppResult.Success(Unit), repository.updateTemplate(loaded))
+
+        assertEquals(listOf<Int?>(null, null), dao.exercises.map { it.supersetGroup })
     }
 
     @Test
@@ -1569,8 +1597,8 @@ private class FakeWorkoutSessionDao : WorkoutSessionDao {
 
     override suspend fun updateExerciseOrderRaw(exerciseRowId: Long, newOrder: Int) = error("unused")
 
-    override suspend fun updateSupersetGroupRaw(exerciseRowId: Long, group: Int?) {
-        exercises = exercises.map { if (it.id == exerciseRowId) it.copy(supersetGroup = group) else it }
+    fun setLegacySupersetGroup(group: Int) {
+        exercises = exercises.map { it.copy(supersetGroup = group) }
     }
 
     override suspend fun moveExerciseOrdersToTemporaryValuesRaw(sessionId: String) = error("unused")

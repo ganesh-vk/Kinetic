@@ -87,23 +87,29 @@ class KineticBackupCodecTest {
     }
 
     @Test
-    fun `superset groups use backup v5 and ungrouped exports omit the field`() {
+    fun `backup v5 with superset groups restores with the groups discarded`() {
         val base = representativeBackup()
-        val legacy = KineticBackupCodec.encode(base)
-        assertFalse(legacy.contains("supersetGroup"))
+        val old = KineticBackupCodec.encode(base).replaceFirst("\"version\":1", "\"version\":5")
+            .replace("\"notes\":\"cue\"", "\"notes\":\"cue\",\"supersetGroup\":1")
+            .replace("\"notes\":\"session cue\"", "\"notes\":\"session cue\",\"supersetGroup\":2")
+        assertEquals(2, Regex("supersetGroup").findAll(old).count())
+
+        val restored = assertIs<KineticBackupDecodeResult.Success>(KineticBackupCodec.decode(old)).backup
+
+        assertEquals(base.copy(version = 5), restored)
+    }
+
+    @Test
+    fun `exports drop groups held by old rows and keep the ungrouped version`() {
+        val base = representativeBackup()
         val grouped = base.copy(
             templateExercises = base.templateExercises.map { it.copy(supersetGroup = 1) },
             sessionExercises = base.sessionExercises.map { it.copy(supersetGroup = 2) },
         )
-        val encoded = KineticBackupCodec.encode(grouped)
-        assertTrue(encoded.contains("\"version\":5"))
-        val restored = assertIs<KineticBackupDecodeResult.Success>(KineticBackupCodec.decode(encoded))
-        assertEquals(grouped.copy(version = 5), restored.backup)
-        assertEquals(KineticBackupDecodeResult.Invalid, KineticBackupCodec.decode(encoded.replace("\"version\":5", "\"version\":4")))
-        assertEquals(KineticBackupDecodeResult.Invalid, KineticBackupCodec.decode(encoded.replace("\"supersetGroup\":2", "\"supersetGroup\":0")))
-        // Older backups without the field still restore as ungrouped.
-        val old = assertIs<KineticBackupDecodeResult.Success>(KineticBackupCodec.decode(legacy)).backup
-        assertTrue(old.templateExercises.all { it.supersetGroup == null } && old.sessionExercises.all { it.supersetGroup == null })
+
+        assertEquals(KineticBackupCodec.encode(base), KineticBackupCodec.encode(grouped))
+        assertFalse(KineticBackupCodec.encode(grouped).contains("supersetGroup"))
+        assertTrue(KineticBackupCodec.encode(grouped).contains("\"version\":1"))
     }
 
     @Test

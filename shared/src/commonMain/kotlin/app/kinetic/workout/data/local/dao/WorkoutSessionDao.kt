@@ -19,7 +19,6 @@ import app.kinetic.workout.data.local.entity.TemplateExerciseEntity
 import app.kinetic.workout.data.local.entity.TemplateSetTargetEntity
 import app.kinetic.workout.data.local.entity.WorkoutSessionEntity
 import app.kinetic.workout.data.local.entity.WorkoutTemplateEntity
-import app.kinetic.workout.domain.model.normalizeSupersetGroups
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.Instant
 
@@ -518,10 +517,8 @@ interface WorkoutSessionDao {
         replacement: SessionExerciseEntity,
     ): Boolean {
         if (getExercisesForSession(sessionId).none { it.exerciseOrder == oldExerciseOrder }) return false
-        val replaced = getExercisesForSession(sessionId).first { it.exerciseOrder == oldExerciseOrder }
         deleteExerciseByOrderRaw(sessionId, oldExerciseOrder)
-        // A replacement takes the old exercise's place, including its superset.
-        insertExerciseRaw(replacement.copy(supersetGroup = replaced.supersetGroup))
+        insertExerciseRaw(replacement)
         advanceVersion(sessionId)
         return true
     }
@@ -550,23 +547,6 @@ interface WorkoutSessionDao {
         exerciseIds.forEachIndexed { newOrder, exerciseId ->
             updateExerciseOrderRaw(exerciseId, newOrder)
         }
-        // An exercise moved out of its run leaves that superset; a group left with one exercise dissolves.
-        val groupsById = exercises.associate { it.id to it.supersetGroup }
-        writeNormalizedSupersetGroups(exerciseIds, exerciseIds.map { groupsById[it] }, groupsById)
-        advanceVersion(sessionId)
-        return true
-    }
-
-    @Query("UPDATE session_exercises SET superset_group = :group WHERE id = :exerciseRowId")
-    suspend fun updateSupersetGroupRaw(exerciseRowId: Long, group: Int?)
-
-    @Transaction
-    suspend fun updateSupersetGroupsAtomically(sessionId: String, groupsByOccurrenceId: Map<Long, Int?>): Boolean {
-        val exercises = getExercisesForSession(sessionId)
-        if (!exercises.map { it.id }.containsAll(groupsByOccurrenceId.keys)) return false
-        val ids = exercises.map { it.id }
-        val groups = exercises.map { if (it.id in groupsByOccurrenceId) groupsByOccurrenceId[it.id] else it.supersetGroup }
-        writeNormalizedSupersetGroups(ids, groups, exercises.associate { it.id to it.supersetGroup })
         advanceVersion(sessionId)
         return true
     }
@@ -713,9 +693,3 @@ data class ActiveSessionHeaderRow(
 )
 
 data class ExerciseNotes(val exerciseId: String, val notes: String?)
-
-private suspend fun WorkoutSessionDao.writeNormalizedSupersetGroups(ids: List<Long>, groups: List<Int?>, stored: Map<Long, Int?>) {
-    normalizeSupersetGroups(groups).forEachIndexed { index, group ->
-        if (stored[ids[index]] != group) updateSupersetGroupRaw(ids[index], group)
-    }
-}
