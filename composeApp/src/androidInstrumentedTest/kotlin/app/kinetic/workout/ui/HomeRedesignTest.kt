@@ -27,7 +27,7 @@ import app.kinetic.workout.domain.repository.ActiveSessionHeader
 import app.kinetic.workout.domain.model.WorkoutTemplate
 import app.kinetic.workout.presentation.home.ActivityDay
 import app.kinetic.workout.presentation.home.HomeUiState
-import app.kinetic.workout.presentation.workout.PlanSchedule
+import app.kinetic.workout.presentation.workout.UpNextWorkout
 import app.kinetic.workout.presentation.workout.WorkoutUiState
 import app.kinetic.workout.ui.components.ActivityHeatmap
 import app.kinetic.workout.ui.screens.home.HistoryFooter
@@ -173,15 +173,15 @@ class HomeRedesignTest {
     }
 
     @Test
-    fun scheduledStartAndSecondaryRouteKeepTheirCallbacks() {
+    fun upNextStartAndSecondaryRouteKeepTheirCallbacks() {
         var starts = 0
         var opens = 0
         composeRule.setContent {
             MaterialTheme {
                 UpNextCard(
-                    WorkoutUiState(isLoading = false, upNextWorkout = schedule), null,
-                    onResume = {}, onStart = { assertEquals(schedule, it); starts++ },
-                    onSkip = {}, onReschedule = {}, onConfigure = { opens++ },
+                    WorkoutUiState(isLoading = false, upNextWorkout = upNext), null,
+                    onResume = {}, onStart = { assertEquals(upNext, it); starts++ },
+                    onSkip = {}, onConfigure = { opens++ },
                 )
             }
         }
@@ -193,15 +193,15 @@ class HomeRedesignTest {
     }
 
     @Test
-    fun activeWorkoutResumesInsteadOfStartingOrEditingSchedule() {
+    fun activeWorkoutResumesInsteadOfStartingOrSkipping() {
         var resumes = 0
         composeRule.setContent {
             MaterialTheme {
                 UpNextCard(
-                    WorkoutUiState(isLoading = true, isScheduleBusy = true, upNextWorkout = schedule),
+                    WorkoutUiState(isLoading = true, isSkipping = true, upNextWorkout = upNext),
                     ActiveSessionHeader("active", "Actual active workout", workout(1).startedAt),
                     onResume = { resumes++ }, onStart = { error("Must not start another workout") },
-                    onSkip = { error("Must not skip") }, onReschedule = { error("Must not reschedule") },
+                    onSkip = { error("Must not skip") },
                     onConfigure = {},
                 )
             }
@@ -209,24 +209,23 @@ class HomeRedesignTest {
         composeRule.onNodeWithText("Resume workout").performClick()
         composeRule.onNodeWithText("In progress").assertIsDisplayed()
         composeRule.onNodeWithText("Actual active workout").assertIsDisplayed()
-        composeRule.onNodeWithText("Next scheduled workout").assertDoesNotExist()
-        composeRule.onNodeWithText("Training · Day 1", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Next workout").assertDoesNotExist()
+        composeRule.onNodeWithText("Training · Workout 1", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("Start workout").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Workout options").performClick()
         composeRule.onNodeWithText("Skip").assertDoesNotExist()
-        composeRule.onNodeWithText("Reschedule").assertDoesNotExist()
         composeRule.onNodeWithText("Choose another workout").assertIsEnabled()
         composeRule.runOnIdle { assertEquals(1, resumes) }
     }
 
     @Test
-    fun unscheduledHomeStillOffersStartWorkout() {
+    fun homeWithoutRoutineStillOffersStartWorkout() {
         var opens = 0
         composeRule.setContent {
             MaterialTheme {
                 UpNextCard(
                     WorkoutUiState(isLoading = false), null, onResume = {}, onStart = {},
-                    onSkip = {}, onReschedule = {}, onConfigure = { opens++ },
+                    onSkip = {}, onConfigure = { opens++ },
                 )
             }
         }
@@ -235,19 +234,18 @@ class HomeRedesignTest {
     }
 
     @Test
-    fun scheduledStartIsDisabledWhileScheduleIsBusy() {
+    fun startIsDisabledWhileSkipping() {
         composeRule.setContent {
             MaterialTheme {
                 UpNextCard(
-                    WorkoutUiState(isLoading = false, isScheduleBusy = true, upNextWorkout = schedule), null,
-                    onResume = {}, onStart = {}, onSkip = {}, onReschedule = {}, onConfigure = {},
+                    WorkoutUiState(isLoading = false, isSkipping = true, upNextWorkout = upNext), null,
+                    onResume = {}, onStart = {}, onSkip = {}, onConfigure = {},
                 )
             }
         }
         composeRule.onNodeWithText("Start workout").assertIsNotEnabled()
         composeRule.onNodeWithContentDescription("Workout options").performClick()
         composeRule.onNodeWithText("Skip").assertIsNotEnabled()
-        composeRule.onNodeWithText("Reschedule").assertIsNotEnabled()
         composeRule.onNodeWithText("Choose another workout").assertIsEnabled()
     }
 
@@ -293,7 +291,7 @@ class HomeRedesignTest {
         HomeContent(
             state = state, workoutState = WorkoutUiState(isLoading = false),
             onNavigateToWorkout = {}, onNavigateToActiveWorkout = {}, onStartUpNext = {},
-            onSkipUpNext = {}, onRescheduleUpNext = { _, _ -> }, onNavigateToHistoricWorkout = {},
+            onSkipUpNext = {}, onNavigateToHistoricWorkout = {},
             onCreateHistoricWorkout = {}, onSearchQueryChanged = {},
             onShowFilters = {}, onHideFilters = {}, onClearFilters = {}, onClearDateFilter = {},
             onFilterThisWeek = {}, onFilterThisMonth = {}, onFilterLastThreeMonths = {},
@@ -308,9 +306,8 @@ class HomeRedesignTest {
         startedAt = Instant.parse("2026-09-01T12:00:00Z"), status = SessionStatus.COMPLETED,
     )
 
-    private val schedule = PlanSchedule(
+    private val upNext = UpNextWorkout(
         "plan", "Training", 0,
-        WorkoutPlanDay(1, template = WorkoutTemplate("next", "Next scheduled workout")),
-        LocalDate(2026, 9, 1),
+        WorkoutPlanDay(1, template = WorkoutTemplate("next", "Next workout")),
     )
 }

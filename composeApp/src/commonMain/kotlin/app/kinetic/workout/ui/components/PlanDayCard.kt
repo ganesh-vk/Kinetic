@@ -20,7 +20,6 @@ import com.composables.icons.materialsymbols.MaterialSymbols
 import com.composables.icons.materialsymbols.outlined.More_vert
 import com.composables.icons.materialsymbols.outlined.Play_arrow
 
-private const val WEEKDAY_ABBREVIATION_LENGTH = 3
 @Composable
 internal fun PlanDayCard(
     day: WorkoutPlanDay,
@@ -28,36 +27,18 @@ internal fun PlanDayCard(
     onEdit: () -> Unit,
     onRemove: () -> Unit,
     isHighlighted: Boolean,
-    scheduledWeekday: Int?,
-    orderedWeekdays: List<Int>,
-    onScheduledWeekdayChange: (Int) -> Unit,
 ) {
-    var showWeekdayPicker by remember { mutableStateOf(false) }
     var showOptions by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     val title = day.template?.name ?: day.label ?: "Workout ${day.dayNumber}"
-    val weekday = scheduledWeekday?.let(::weekdayLabel)
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 4.dp).clip(MaterialTheme.shapes.small)
             .background(if (isHighlighted) colors.surfaceContainerHigh else colors.surfaceContainer)
             .clickable(role = Role.Button, onClickLabel = "Edit workout", onClick = onEdit)
-            .padding(horizontal = 4.dp, vertical = 5.dp),
+            .padding(start = 10.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                .clickable(role = Role.Button, onClickLabel = "Change expected day: ${weekday ?: "unscheduled"}") {
-                    showWeekdayPicker = true
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                weekday?.take(WEEKDAY_ABBREVIATION_LENGTH)?.uppercase() ?: "—",
-                style = MaterialTheme.typography.labelMedium,
-                color = if (isHighlighted) colors.primary else colors.onSurfaceVariant,
-            )
-        }
         Column(Modifier.weight(1f)) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -93,20 +74,4 @@ internal fun PlanDayCard(
             }
         }
     }
-    if (showWeekdayPicker) {
-        ChoiceBottomSheet(
-            title = "Expected day",
-            options = orderedWeekdays.map { ChoiceBottomSheetOption(it, weekdayLabel(it)) },
-            selected = scheduledWeekday,
-            onSelect = { selected ->
-                showWeekdayPicker = false
-                onScheduledWeekdayChange(selected)
-            },
-            onDismiss = { showWeekdayPicker = false },
-        )
-    }
 }
-
-private fun weekdayLabel(isoWeekday: Int): String = listOf(
-    "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
-).getOrElse(isoWeekday - 1) { "Unscheduled" }

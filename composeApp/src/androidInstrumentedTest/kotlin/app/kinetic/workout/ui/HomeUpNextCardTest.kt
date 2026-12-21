@@ -34,13 +34,12 @@ import app.kinetic.workout.domain.model.WorkoutPlanProgress
 import app.kinetic.workout.domain.model.WorkoutPlanPhase
 import app.kinetic.workout.domain.repository.ActiveSessionHeader
 import app.kinetic.workout.domain.model.WorkoutTemplate
-import app.kinetic.workout.presentation.workout.PlanSchedule
+import app.kinetic.workout.presentation.workout.UpNextWorkout
 import app.kinetic.workout.presentation.workout.WorkoutUiState
 import app.kinetic.workout.ui.screens.home.UpNextCard
 import app.kinetic.workout.ui.theme.KineticTheme
 import app.kinetic.workout.core.theme.ThemePresets
 import app.kinetic.workout.core.theme.PaletteTheme
-import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
@@ -57,10 +56,9 @@ class HomeUpNextCardTest {
 
     private val activeStart = LocalDateTime(2026, 10, 5, 12, 0).toInstant(TimeZone.currentSystemDefault())
 
-    private val schedule = PlanSchedule(
+    private val upNext = UpNextWorkout(
         "plan", "Strength foundation", 0,
         WorkoutPlanDay(1, template = WorkoutTemplate(id = "template", name = "Upper body strength")),
-        LocalDate(2026, 10, 6),
     )
 
     @Test
@@ -85,12 +83,12 @@ class HomeUpNextCardTest {
                         Box(Modifier.requiredWidth(288.dp).padding(16.dp).testTag("card_viewport")) {
                             UpNextCard(
                                 WorkoutUiState(
-                                    isLoading = false, upNextWorkout = schedule,
+                                    isLoading = false, upNextWorkout = upNext,
                                     planProgress = WorkoutPlanProgress(
                                         3, 8, 37, false, 1, 8, currentWeek = 4, phase = WorkoutPlanPhase.TRAINING,
                                     ),
                                 ), null,
-                                onResume = {}, onStart = {}, onSkip = {}, onReschedule = {}, onConfigure = {},
+                                onResume = {}, onStart = {}, onSkip = {}, onConfigure = {},
                             )
                         }
                     }
@@ -98,7 +96,7 @@ class HomeUpNextCardTest {
             }
         }
         saveCardImage("kin210-card-${fontScale}x-${if (light) "light" else "dark"}.png")
-        val labels = listOf("Up next", "Upper body strength", "Strength foundation · Day 1 · 0 exercises", "Start workout")
+        val labels = listOf("Up next", "Upper body strength", "Strength foundation · Workout 1 · 0 exercises", "Start workout")
         labels.forEach { label ->
             val layouts = mutableListOf<TextLayoutResult>()
             composeRule.onNodeWithText(label).assertIsDisplayed()
@@ -110,17 +108,6 @@ class HomeUpNextCardTest {
             }
         }
         val title = composeRule.onNodeWithText(labels[1]).fetchSemanticsNode().boundsInRoot
-        val header = composeRule.onNodeWithText("Up next").fetchSemanticsNode().boundsInRoot
-        val date = composeRule.onNodeWithText(", Oct 6", substring = true).assertIsDisplayed()
-        val dateLayouts = mutableListOf<TextLayoutResult>()
-        date.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(dateLayouts) }
-        assertTextFits("Date", dateLayouts.single())
-        val dateBounds = date.fetchSemanticsNode().boundsInRoot
-        if (fontScale == 1f) {
-            assertTrue(header.right < dateBounds.left)
-        } else {
-            assertTrue(header.bottom <= dateBounds.top)
-        }
         composeRule.onNodeWithText("Week 4 of 8 · Training").assertDoesNotExist()
         composeRule.onNodeWithText("3/8 sessions").assertDoesNotExist()
         val metadata = composeRule.onNodeWithText(labels[2]).fetchSemanticsNode().boundsInRoot
@@ -133,31 +120,25 @@ class HomeUpNextCardTest {
     }
 
     @Test
-    fun overflowKeepsSkipRescheduleAndChooseCallbacks() {
+    fun overflowKeepsSkipAndChooseCallbacks() {
         var skips = 0
-        var rescheduled: PlanSchedule? = null
         var choices = 0
         composeRule.setContent {
             MaterialTheme {
                 UpNextCard(
-                    WorkoutUiState(isLoading = false, upNextWorkout = schedule), null,
+                    WorkoutUiState(isLoading = false, upNextWorkout = upNext), null,
                     onResume = {}, onStart = {}, onSkip = { skips++ },
-                    onReschedule = { rescheduled = it }, onConfigure = { choices++ },
+                    onConfigure = { choices++ },
                 )
             }
         }
         composeRule.onNodeWithText("Skip").assertDoesNotExist()
-        composeRule.onNodeWithText("Reschedule").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Workout options").performClick()
         composeRule.onNodeWithText("Skip").performClick()
-        composeRule.onNodeWithText("Reschedule").assertDoesNotExist()
-        composeRule.onNodeWithContentDescription("Workout options").performClick()
-        composeRule.onNodeWithText("Reschedule").performClick()
         composeRule.onNodeWithContentDescription("Workout options").performClick()
         composeRule.onNodeWithText("Choose another workout").performClick()
         composeRule.runOnIdle {
             assertEquals(1, skips)
-            assertEquals(schedule, rescheduled)
             assertEquals(1, choices)
         }
     }
@@ -167,62 +148,63 @@ class HomeUpNextCardTest {
         val state = mutableStateOf(WorkoutUiState())
         composeRule.setContent {
             MaterialTheme {
-                UpNextCard(state.value, null, {}, {}, {}, {}, {})
+                UpNextCard(state.value, null, {}, {}, {}, {})
             }
         }
-        composeRule.onNodeWithText("Loading your schedule…").assertIsDisplayed()
+        composeRule.onNodeWithText("Loading…").assertIsDisplayed()
         composeRule.onNodeWithText("Start workout").assertIsNotEnabled()
         composeRule.runOnIdle { state.value = WorkoutUiState(isLoading = false) }
-        composeRule.onNodeWithText("No workout scheduled").assertIsDisplayed()
+        composeRule.onNodeWithText("No active routine").assertIsDisplayed()
         val plan = WorkoutPlan(id = "plan", name = "Strength")
         composeRule.runOnIdle { state.value = state.value.copy(activePlan = plan) }
-        composeRule.onNodeWithText("Add a day to Strength.").assertIsDisplayed()
+        composeRule.onNodeWithText("Add a workout to Strength.").assertIsDisplayed()
         composeRule.runOnIdle {
             state.value = state.value.copy(activePlan = plan.copy(days = listOf(WorkoutPlanDay(1))))
         }
-        composeRule.onNodeWithText("Attach a workout to a plan day.").assertIsDisplayed()
+        composeRule.onNodeWithText("Choose a workout for Strength.").assertIsDisplayed()
         composeRule.runOnIdle {
             state.value = state.value.copy(
-                upNextWorkout = schedule.copy(day = WorkoutPlanDay(1)), message = "Could not update schedule",
+                upNextWorkout = upNext.copy(day = WorkoutPlanDay(1)), message = "Could not skip this workout",
             )
         }
         composeRule.onNodeWithText("Workout", substring = false).assertIsDisplayed()
-        composeRule.onNodeWithText("Could not update schedule").assertIsDisplayed()
+        composeRule.onNodeWithText("Could not skip this workout").assertIsDisplayed()
     }
 
     @Test
-    fun activeSessionWithoutScheduleUsesActualNameAndResume() {
+    fun activeSessionWithoutUpNextUsesActualNameAndResume() {
         composeRule.setContent {
             KineticTheme(ThemePresets.default) {
                 UpNextCard(
-                    WorkoutUiState(isLoading = true, isScheduleBusy = true),
+                    WorkoutUiState(isLoading = true, isSkipping = true),
                     ActiveSessionHeader("active", name = "Evening mobility", startedAt = activeStart),
-                    onResume = {}, onStart = { error("Must resume") }, onSkip = {}, onReschedule = {},
+                    onResume = {}, onStart = { error("Must resume") }, onSkip = {},
                     onConfigure = {}, modifier = Modifier.testTag("card_viewport"),
                 )
             }
         }
         composeRule.onNodeWithText("In progress").assertIsDisplayed()
         composeRule.onNodeWithText("Evening mobility").assertIsDisplayed()
-        composeRule.onNodeWithText("Loading your schedule…").assertDoesNotExist()
+        composeRule.onNodeWithText("Loading…").assertDoesNotExist()
         composeRule.onNodeWithText("Resume workout").performClick()
         saveCardImage("kin210-card-active.png")
     }
 
     @Test
-    fun activeSessionArrivalDismissesScheduledMenu() {
+    fun activeSessionArrivalDismissesUpNextMenu() {
         val active = mutableStateOf<ActiveSessionHeader?>(null)
         composeRule.setContent {
             MaterialTheme {
                 UpNextCard(
-                    WorkoutUiState(isLoading = false, upNextWorkout = schedule), active.value,
+                    WorkoutUiState(isLoading = false, upNextWorkout = upNext), active.value,
                     onResume = {}, onStart = {}, onSkip = { error("Must not skip") },
-                    onReschedule = { error("Must not reschedule") }, onConfigure = {},
+                    onConfigure = {},
                 )
             }
         }
         composeRule.onNodeWithContentDescription("Workout options").performClick()
         composeRule.onNodeWithText("Skip").assertIsDisplayed()
+        composeRule.onNodeWithText(", Oct", substring = true).assertDoesNotExist()
         composeRule.runOnIdle {
             active.value = ActiveSessionHeader(
                 "active", name = "Actual session", startedAt = activeStart,
@@ -232,7 +214,6 @@ class HomeUpNextCardTest {
         composeRule.onNodeWithText("Upper body strength").assertDoesNotExist()
         composeRule.onNodeWithText("Actual session").assertIsDisplayed()
         composeRule.onNodeWithText(", Oct 5", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText(", Oct 6", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("Resume workout").assertIsDisplayed()
     }
 

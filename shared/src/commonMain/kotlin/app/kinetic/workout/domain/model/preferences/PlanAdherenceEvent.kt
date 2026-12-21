@@ -2,12 +2,15 @@ package app.kinetic.workout.domain.model.preferences
 
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 /** The state transition that produced a plan-adherence record. */
 @Serializable
 enum class PlanAdherenceEventType {
     PLANNED_COMPLETION,
     SKIPPED_OCCURRENCE,
+    /** Legacy: no longer recorded or counted, but old preferences and backups still contain it. */
     RESCHEDULED_OCCURRENCE,
     MANUAL_COMPLETION,
 }
@@ -15,10 +18,9 @@ enum class PlanAdherenceEventType {
 /**
  * A compact, local-date event used for adherence reporting.
  *
- * [date] is the date of the action (or completion). [occurrenceDate] is the
- * original planned slot, when the event belongs to a planned occurrence.
- * Keeping both makes a reschedule across a month boundary reportable without
- * changing the occurrence identity.
+ * [date] is the date of the action (or completion). Each event is its own
+ * occurrence. [occurrenceDate] and [targetDate] exist only on events recorded
+ * when workouts had dates; they keep that history in its original month.
  */
 @Serializable
 data class PlanAdherenceEvent(
@@ -29,7 +31,6 @@ data class PlanAdherenceEvent(
     val planId: String? = null,
     val planDayIndex: Int? = null,
     val sessionId: String? = null,
-    val occurrenceId: String? = null,
     val occurrenceDate: String? = null,
     val targetDate: String? = null,
 ) {
@@ -39,7 +40,6 @@ data class PlanAdherenceEvent(
             planId: String,
             planDayIndex: Int,
             date: LocalDate,
-            occurrenceDate: LocalDate,
             recordedAtEpochMillis: Long,
         ): PlanAdherenceEvent = PlanAdherenceEvent(
             id = "completion:$sessionId",
@@ -49,8 +49,6 @@ data class PlanAdherenceEvent(
             planId = planId,
             planDayIndex = planDayIndex,
             sessionId = sessionId,
-            occurrenceId = occurrenceKey(planId, planDayIndex, occurrenceDate),
-            occurrenceDate = occurrenceDate.toString(),
         )
 
         fun manualCompletion(
@@ -65,38 +63,20 @@ data class PlanAdherenceEvent(
             sessionId = sessionId,
         )
 
-        fun skippedOccurrence(
+        /** A new identity per skip, so the same workout can be skipped repeatedly on one date. */
+        @OptIn(ExperimentalUuidApi::class)
+        fun skippedWorkout(
             planId: String,
             planDayIndex: Int,
-            occurrenceDate: LocalDate,
+            date: LocalDate,
             recordedAtEpochMillis: Long,
         ): PlanAdherenceEvent = PlanAdherenceEvent(
-            id = "skip:${occurrenceKey(planId, planDayIndex, occurrenceDate)}",
+            id = "skip:${Uuid.random()}",
             type = PlanAdherenceEventType.SKIPPED_OCCURRENCE,
-            date = occurrenceDate.toString(),
+            date = date.toString(),
             recordedAtEpochMillis = recordedAtEpochMillis,
             planId = planId,
             planDayIndex = planDayIndex,
-            occurrenceId = occurrenceKey(planId, planDayIndex, occurrenceDate),
-            occurrenceDate = occurrenceDate.toString(),
-        )
-
-        fun rescheduledOccurrence(
-            planId: String,
-            planDayIndex: Int,
-            occurrenceDate: LocalDate,
-            targetDate: LocalDate,
-            recordedAtEpochMillis: Long,
-        ): PlanAdherenceEvent = PlanAdherenceEvent(
-            id = "reschedule:${occurrenceKey(planId, planDayIndex, occurrenceDate)}",
-            type = PlanAdherenceEventType.RESCHEDULED_OCCURRENCE,
-            date = targetDate.toString(),
-            recordedAtEpochMillis = recordedAtEpochMillis,
-            planId = planId,
-            planDayIndex = planDayIndex,
-            occurrenceId = occurrenceKey(planId, planDayIndex, occurrenceDate),
-            occurrenceDate = occurrenceDate.toString(),
-            targetDate = targetDate.toString(),
         )
     }
 }
@@ -129,31 +109,6 @@ fun WorkoutPreferences.withPlanAdherenceEvent(event: PlanAdherenceEvent): Workou
     return copy(planAdherenceEvents = (existing + event).sanitizedPlanAdherenceEvents())
 }
 
-/**
- * Resolves a moved schedule date back to the stable original occurrence identity.
- * This keeps a reschedule and its eventual completion in one adherence denominator slot,
- * including after process recreation when only preferences remain.
- */
-fun WorkoutPreferences.originalOccurrenceDate(
-    planId: String,
-    planDayIndex: Int,
-    scheduledDate: LocalDate,
-): LocalDate = planAdherenceEvents
-    .sanitizedPlanAdherenceEvents()
-    .asReversed()
-    .firstOrNull { event ->
-        event.type == PlanAdherenceEventType.RESCHEDULED_OCCURRENCE &&
-            event.planId == planId &&
-            event.planDayIndex == planDayIndex &&
-            event.targetDate == scheduledDate.toString()
-    }
-    ?.occurrenceDate
-    ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-    ?: scheduledDate
-
-private fun occurrenceKey(planId: String, planDayIndex: Int, date: LocalDate): String =
-    "$planId:$planDayIndex:$date"
-
 @Suppress("CyclomaticComplexMethod")
 private fun PlanAdherenceEvent.sanitizedOrNull(): PlanAdherenceEvent? {
     if (recordedAtEpochMillis < 0L) return null
@@ -163,40 +118,29 @@ private fun PlanAdherenceEvent.sanitizedOrNull(): PlanAdherenceEvent? {
     val safeTargetDate = targetDate?.let(::canonicalDate)
     val normalizedPlanId = planId?.trim()?.take(MAX_PROVENANCE_LENGTH)?.takeIf { it.isNotBlank() }
     val normalizedPlanDayIndex = planDayIndex?.takeIf { it in 0..MAX_PLAN_DAY_INDEX }
-    val canonicalOccurrenceId = if (
-        type != PlanAdherenceEventType.MANUAL_COMPLETION &&
-        normalizedPlanId != null && normalizedPlanDayIndex != null && safeOccurrenceDate != null
-    ) {
-        "$normalizedPlanId:$normalizedPlanDayIndex:$safeOccurrenceDate"
-    } else {
-        null
-    }
     val sanitized = copy(
         id = safeId,
         date = safeDate,
         planId = normalizedPlanId,
         planDayIndex = normalizedPlanDayIndex,
         sessionId = sessionId?.trim()?.take(MAX_PROVENANCE_LENGTH)?.takeIf { it.isNotBlank() },
-        occurrenceId = canonicalOccurrenceId,
         occurrenceDate = safeOccurrenceDate,
         targetDate = safeTargetDate,
     )
-    val hasPlannedOccurrence = sanitized.planId != null &&
-        sanitized.planDayIndex != null &&
-        sanitized.occurrenceDate != null
+    val hasPlannedWorkout = sanitized.planId != null && sanitized.planDayIndex != null
     return when (sanitized.type) {
         PlanAdherenceEventType.MANUAL_COMPLETION -> sanitized.takeIf {
             it.sessionId != null && it.planId == null && it.planDayIndex == null &&
-                it.occurrenceId == null && it.occurrenceDate == null && it.targetDate == null
+                it.occurrenceDate == null && it.targetDate == null
         }
         PlanAdherenceEventType.PLANNED_COMPLETION -> sanitized.takeIf {
-            hasPlannedOccurrence && it.sessionId != null && it.targetDate == null
+            hasPlannedWorkout && it.sessionId != null && it.targetDate == null
         }
         PlanAdherenceEventType.SKIPPED_OCCURRENCE -> sanitized.takeIf {
-            hasPlannedOccurrence && it.sessionId == null && it.targetDate == null
+            hasPlannedWorkout && it.sessionId == null && it.targetDate == null
         }
         PlanAdherenceEventType.RESCHEDULED_OCCURRENCE -> sanitized.takeIf {
-            hasPlannedOccurrence && it.sessionId == null && it.targetDate != null
+            hasPlannedWorkout && it.sessionId == null && it.occurrenceDate != null && it.targetDate != null
         }
     }
 }

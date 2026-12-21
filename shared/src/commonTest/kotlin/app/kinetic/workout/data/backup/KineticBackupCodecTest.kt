@@ -156,6 +156,24 @@ class KineticBackupCodecTest {
     }
 
     @Test
+    fun `legacy backup with workout dates and reschedules restores the same up next workout`() {
+        val base = representativeBackup()
+        val legacy = """{"workout":{"selectedPlanId":"plan-a","planDayWeekdays":{"plan-a":[1,4]},
+            "upNextPlanDayIndices":{"plan-a":1},"upNextDates":{"plan-a":"2026-08-20"},"planAdherenceEvents":[
+            {"id":"reschedule:plan-a:1:2026-08-13","type":"RESCHEDULED_OCCURRENCE","date":"2026-08-20",
+            "recordedAtEpochMillis":1,"planId":"plan-a","planDayIndex":1,"occurrenceId":"plan-a:1:2026-08-13",
+            "occurrenceDate":"2026-08-13","targetDate":"2026-08-20"}]}}"""
+        val backup = base.copy(users = base.users.map { it.copy(preferencesJson = legacy) })
+
+        val decoded = assertIs<KineticBackupDecodeResult.Success>(KineticBackupCodec.decode(KineticBackupCodec.encode(backup)))
+        val restored = decoded.backup.users.single().toDomain().preferences.workout
+
+        assertEquals("plan-a", restored.selectedPlanId)
+        assertEquals(mapOf("plan-a" to 1), restored.upNextPlanDayIndices)
+        assertEquals("RESCHEDULED_OCCURRENCE", restored.planAdherenceEvents.single().type.name)
+    }
+
+    @Test
     fun `custom themes survive complete backup and invalid theme definitions are rejected`() {
         val theme = ThemePreferences(
             selectedTheme = "Midnight",

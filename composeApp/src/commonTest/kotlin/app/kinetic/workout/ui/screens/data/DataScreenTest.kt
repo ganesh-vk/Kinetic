@@ -69,13 +69,12 @@ class DataScreenTest {
                 period = PlanAdherencePeriod(LocalDate(2025, 1, 1), LocalDate(2025, 1, 31)),
                 plannedCompletions = 3,
                 skippedOccurrences = 1,
-                rescheduledOccurrences = 1,
                 manualCompletions = 2,
                 plannedOccurrences = 4,
             ),
         )
 
-        assertEquals("Plan adherence: 75 percent, 4 planned, 1 skipped, 1 moved, 2 manual.", summary)
+        assertEquals("Plan adherence: 75 percent, 4 planned, 1 skipped, 2 manual.", summary)
         assertFalse(summary.contains("across"))
         assertFalse(summary.contains("2025"))
     }
