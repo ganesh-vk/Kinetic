@@ -50,6 +50,9 @@ sealed interface ChatActivity {
     data class Tool(val label: String) : ChatActivity
 }
 
+/** One approval card. Decisions carry its [id], so a late or repeated tap never answers another request. */
+data class PendingApproval(val id: Long, val request: ToolApproval)
+
 data class ModelGroupItem(
     val ref: ModelRef,
     val label: String,
@@ -65,7 +68,7 @@ data class AssistantChatUiState(
     val messages: List<ChatBubble> = emptyList(),
     val streamingText: String = "",
     val activity: ChatActivity? = null,
-    val approval: ToolApproval? = null,
+    val approval: PendingApproval? = null,
     val isRunning: Boolean = false,
     val error: String? = null,
     val activeModelLabel: String? = null,
@@ -101,7 +104,8 @@ class AssistantChatSession(
     /** Full in-memory transcript, including tool items that are not shown. */
     private val transcript = mutableListOf<ChatItem>()
     private var runJob: Job? = null
-    private var pendingApproval: CompletableDeferred<Boolean>? = null
+    private var pendingDecision: CompletableDeferred<Boolean>? = null
+    private var lastApprovalId = 0L
     private var chat = OpenChat(id = null)
 
     /** Text deltas not yet shown; flushed by [flushJob] at most every [TEXT_FLUSH_INTERVAL_MS]. */
@@ -191,9 +195,9 @@ class AssistantChatSession(
         scope.launch { storageLock.withLock { conversations.deleteAll() } }
     }
 
-    fun approve() = resolveApproval(true)
+    fun approve(id: Long) = resolveApproval(id, approved = true)
 
-    fun decline() = resolveApproval(false)
+    fun decline(id: Long) = resolveApproval(id, approved = false)
 
     /** Adds picked images to the next message, keeping at most [MAX_CHAT_IMAGES]. */
     fun addImages(images: List<ChatImage>) {
@@ -208,20 +212,24 @@ class AssistantChatSession(
         _state.update { it.copy(error = "Could not add all images") }
     }
 
-    private fun resolveApproval(approved: Boolean) {
-        pendingApproval?.complete(approved)
+    private fun resolveApproval(id: Long, approved: Boolean) {
+        if (_state.value.approval?.id == id) pendingDecision?.complete(approved)
     }
 
     private suspend fun awaitApproval(request: ToolApproval): Boolean {
         flushText()
         val decision = CompletableDeferred<Boolean>()
-        pendingApproval = decision
-        _state.update { it.copy(approval = request, activity = null) }
+        val pending = PendingApproval(++lastApprovalId, request)
+        pendingDecision = decision
+        _state.update { it.copy(approval = pending, activity = null) }
         return try {
             decision.await()
         } finally {
-            pendingApproval = null
-            _state.update { it.copy(approval = null, activity = if (it.isRunning) ChatActivity.Thinking() else null) }
+            // A stopped run ends here late; it must not clear a newer request.
+            if (pendingDecision === decision) {
+                pendingDecision = null
+                _state.update { it.copy(approval = null, activity = if (it.isRunning) ChatActivity.Thinking() else null) }
+            }
         }
     }
 
@@ -341,7 +349,8 @@ fun chatBubbles(items: List<ChatItem>): List<ChatBubble> {
 
 /** Display name for a tool: `get_personal_records` reads "Personal records", `log_set` reads "Log set". */
 fun toolLabel(name: String): String =
-    name.removePrefix("get_").removePrefix("list_").replace('_', ' ').replaceFirstChar { it.uppercaseChar() }
+    // Saved chats still contain the old name of list_routines.
+    (if (name == "list_plans") "list_routines" else name).removePrefix("get_").removePrefix("list_").replace('_', ' ').replaceFirstChar { it.uppercaseChar() }
 
 /** One line for a reasoning summary: its leading `**Heading**` when present, otherwise its last non-blank line. */
 fun thinkingHeadline(summary: String): String? {

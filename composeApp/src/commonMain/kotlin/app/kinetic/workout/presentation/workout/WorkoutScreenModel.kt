@@ -19,6 +19,7 @@ import app.kinetic.workout.domain.model.preferences.withPlanAdherenceEvent
 import app.kinetic.workout.domain.model.toWorkoutTemplate
 import app.kinetic.workout.domain.model.renumberContiguously
 import app.kinetic.workout.application.PlannedWorkout
+import app.kinetic.workout.application.movePlanProgress
 import app.kinetic.workout.domain.usecase.PlanUseCases
 import app.kinetic.workout.domain.usecase.SessionUseCases
 import app.kinetic.workout.domain.usecase.UserUseCases
@@ -571,8 +572,7 @@ class WorkoutScreenModel(
                 when (planUseCases.update(updatedPlan)) {
                     is AppResult.Success -> updateProgressAfterDayRemoval(
                         planId = planId,
-                        removedDayIndex = day.dayNumber - 1,
-                        remainingDays = updatedPlan.days.size,
+                        keptDayIndices = plan.days.indices - (day.dayNumber - 1),
                         generation = generation,
                     )
                     is AppResult.Error -> {
@@ -587,45 +587,14 @@ class WorkoutScreenModel(
 
     private suspend fun updateProgressAfterDayRemoval(
         planId: String,
-        removedDayIndex: Int,
-        remainingDays: Int,
+        keptDayIndices: List<Int>,
         generation: Long,
     ) {
-        var pendingSessionId: String? = null
-        var pendingDayIndex: Int? = null
-        val result = userUseCases.updatePreferences(
-            { preferences ->
-                val workout = preferences.workout
-                val removesPendingDay = workout.pendingPlanId == planId &&
-                    workout.pendingPlanDayIndex == removedDayIndex
-                val updatedPendingIndex = if (workout.pendingPlanId == planId) {
-                    workout.pendingPlanDayIndex.shiftAfterRemoval(removedDayIndex)
-                } else {
-                    workout.pendingPlanDayIndex
-                }
-                if (workout.pendingPlanId == planId) {
-                    pendingSessionId = workout.pendingSessionId
-                    pendingDayIndex = if (removesPendingDay) null else updatedPendingIndex
-                }
-                preferences.copy(
-                    workout = workout.afterPlanDayRemoval(planId, removedDayIndex, remainingDays),
-                )
-            },
-            generation,
-        )
+        val result = userUseCases.movePlanProgress(planId, keptDayIndices, progressionCoordinator, generation)
         if (result is AppResult.Error) {
             _uiState.value = _uiState.value.copy(
                 message = "Workout removed, but plan progress could not be updated.",
             )
-            return
-        }
-        pendingSessionId?.let { sessionId ->
-            val adjustedDayIndex = pendingDayIndex
-            if (adjustedDayIndex == null) {
-                progressionCoordinator.clear(sessionId)
-            } else {
-                progressionCoordinator.register(sessionId, PlannedWorkout(planId, adjustedDayIndex))
-            }
         }
     }
 
@@ -694,42 +663,3 @@ class WorkoutScreenModel(
 private fun startFailureMessage(error: DomainError): String =
     if (error == DomainError.SessionError.AlreadyActive) "Finish or discard the current workout first."
     else "Could not start workout. Please try again."
-
-private fun WorkoutPreferences.afterPlanDayRemoval(
-    planId: String,
-    removedDayIndex: Int,
-    remainingDays: Int,
-): WorkoutPreferences {
-    val removesPendingDay = pendingPlanId == planId && pendingPlanDayIndex == removedDayIndex
-    val updatedLastCompletedIndex = if (lastCompletedPlanId == planId) {
-        lastCompletedPlanDayIndex.shiftAfterRemoval(removedDayIndex)
-    } else {
-        lastCompletedPlanDayIndex
-    }
-    val updatedPendingIndex = if (pendingPlanId == planId) {
-        pendingPlanDayIndex.shiftAfterRemoval(removedDayIndex)
-    } else {
-        pendingPlanDayIndex
-    }
-    // Removing the workout that is up next moves on to the one after it, wrapping round.
-    val updatedUpNextIndex = upNextPlanDayIndices[planId]?.let { index ->
-        if (index == removedDayIndex) index.takeIf { it < remainingDays } ?: 0
-        else index.shiftAfterRemoval(removedDayIndex)
-    }
-    return copy(
-        lastCompletedPlanDayIndex = updatedLastCompletedIndex,
-        pendingSessionId = if (removesPendingDay) null else pendingSessionId,
-        pendingPlanDayIndex = if (removesPendingDay) null else updatedPendingIndex,
-        pendingPlanId = if (removesPendingDay) null else pendingPlanId,
-        upNextPlanDayIndices = updatedUpNextIndex?.let {
-            upNextPlanDayIndices + (planId to it)
-        } ?: (upNextPlanDayIndices - planId),
-    )
-}
-
-private fun Int?.shiftAfterRemoval(removedIndex: Int): Int? = when {
-    this == null || this < removedIndex -> this
-    this > removedIndex -> this - 1
-    removedIndex > 0 -> removedIndex - 1
-    else -> null
-}

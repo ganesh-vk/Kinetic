@@ -51,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -66,14 +67,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.kinetic.workout.assistant.ChatImage
-import app.kinetic.workout.assistant.ToolApproval
 import app.kinetic.workout.presentation.assistant.AssistantChatScreenModel
 import app.kinetic.workout.presentation.assistant.AssistantChatUiState
 import app.kinetic.workout.presentation.assistant.ChatActivity
 import app.kinetic.workout.presentation.assistant.ChatBubble
 import app.kinetic.workout.presentation.assistant.MAX_CHAT_IMAGES
 import app.kinetic.workout.presentation.assistant.ToolCallView
-import app.kinetic.workout.ui.components.KineticCard
 import app.kinetic.workout.ui.components.KineticTopAppBar
 import app.kinetic.workout.ui.platform.PHOTO_THUMBNAIL_EDGE
 import app.kinetic.workout.ui.platform.ResizeForKeyboard
@@ -131,13 +130,20 @@ fun AssistantChatScreen(
                 Icon(MaterialSymbols.Outlined.History, contentDescription = "History")
             }
         }
-        ChatTranscript(
-            state = state,
-            onApprove = screenModel::approve,
-            onDecline = screenModel::decline,
-            onOpenImage = { preview = it },
-            modifier = Modifier.weight(1f),
-        )
+        // The card sits below the transcript so its buttons stay in view; the transcript gives up the height it needs.
+        Column(modifier = Modifier.weight(1f)) {
+            ChatTranscript(state = state, onOpenImage = { preview = it }, modifier = Modifier.weight(1f))
+            state.approval?.let { pending ->
+                key(pending.id) {
+                    ApprovalCard(
+                        approval = pending.request,
+                        onApprove = { screenModel.approve(pending.id) },
+                        onDecline = { screenModel.decline(pending.id) },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
+            }
+        }
         val modelLabel = state.activeModelPillLabel
         if (modelLabel == null) {
             Button(
@@ -180,8 +186,6 @@ fun AssistantChatScreen(
 @Composable
 private fun ChatTranscript(
     state: AssistantChatUiState,
-    onApprove: () -> Unit,
-    onDecline: () -> Unit,
     onOpenImage: (ChatImage) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -190,7 +194,6 @@ private fun ChatTranscript(
     val extraItems = listOf(
         state.streamingText.isNotEmpty(),
         activity != null,
-        state.approval != null,
         state.error != null,
     ).count { it }
     val itemCount = state.messages.size + extraItems
@@ -209,7 +212,7 @@ private fun ChatTranscript(
         }
     }
     val firstScroll = remember { mutableStateOf(true) }
-    LaunchedEffect(itemCount) {
+    LaunchedEffect(itemCount, state.approval?.id) {
         if (itemCount == 0 || !following) return@LaunchedEffect
         if (firstScroll.value) {
             firstScroll.value = false
@@ -239,9 +242,6 @@ private fun ChatTranscript(
         }
         activity?.let { current ->
             item(key = "activity") { ActivityRow(current) }
-        }
-        state.approval?.let { approval ->
-            item(key = "approval") { ApprovalCard(approval, onApprove = onApprove, onDecline = onDecline) }
         }
         state.error?.let { error ->
             item(key = "error") {
@@ -455,20 +455,6 @@ private fun PulsingDots() {
                 label = "dot",
             )
             Box(modifier = Modifier.size(5.dp).graphicsLayer { alpha = dotAlpha }.background(color, CircleShape))
-        }
-    }
-}
-
-@Composable
-private fun ApprovalCard(approval: ToolApproval, onApprove: () -> Unit, onDecline: () -> Unit) {
-    KineticCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
-            Text(text = approval.summary, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDecline) { Text("Decline") }
-                Spacer(modifier = Modifier.width(8.dp))
-                Button(onClick = onApprove) { Text("Approve") }
-            }
         }
     }
 }

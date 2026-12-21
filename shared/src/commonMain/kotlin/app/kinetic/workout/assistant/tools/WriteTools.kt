@@ -5,43 +5,32 @@ import app.kinetic.workout.core.display.displayWeightToKg
 import app.kinetic.workout.core.display.kgToDisplay
 import app.kinetic.workout.core.result.AppResult
 import app.kinetic.workout.domain.model.BodyweightEntry
-import app.kinetic.workout.domain.model.ExerciseInTemplate
 import app.kinetic.workout.domain.model.ExerciseLoad
 import app.kinetic.workout.domain.model.ExerciseTrackingType
 import app.kinetic.workout.domain.model.RecordedSet
-import app.kinetic.workout.domain.model.WorkoutTemplate
-import app.kinetic.workout.domain.model.defaultSetTargets
 import app.kinetic.workout.domain.model.load
 import app.kinetic.workout.domain.model.preferences.WeightUnit
 import app.kinetic.workout.domain.model.validationError
 import app.kinetic.workout.domain.repository.WorkoutSessionRepository
 import app.kinetic.workout.domain.usecase.BodyweightUseCases
-import app.kinetic.workout.domain.usecase.ExerciseUseCases
 import app.kinetic.workout.domain.usecase.SessionUseCases
 import app.kinetic.workout.domain.usecase.TemplateUseCases
 import app.kinetic.workout.domain.usecase.UserUseCases
 import app.kinetic.workout.domain.usecase.session.resolveSetLoad
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 import kotlinx.datetime.Clock
 import kotlinx.serialization.json.put
 
-private const val DEFAULT_TEMPLATE_SETS = 3
-private const val DEFAULT_TEMPLATE_REPS = 10
-private const val MAX_TEMPLATE_SETS = 10
-private const val MAX_TEMPLATE_REPS = 100
-private const val MAX_TEMPLATE_EXERCISES = 20
 private const val FREESTYLE_WORKOUT_NAME = "Freestyle Workout"
 
 private val EXERCISE_ORDER = "exercise_order" to integerParam("The exercise's order in get_active_workout.")
 
 /**
- * Non-destructive writes through the same validating use cases as the screens. Each write waits for user
+ * Logging, and workout writes through the same validating use cases as the screens. Each write waits for user
  * approval and is dropped if app data was cleared in the meantime.
  */
 internal class WriteTools(
     private val user: UserUseCases,
-    private val exercises: ExerciseUseCases,
     private val sessions: SessionUseCases,
     private val sessionRepository: WorkoutSessionRepository,
     private val templates: TemplateUseCases,
@@ -56,24 +45,6 @@ internal class WriteTools(
             "Logging bodyweight",
             parameters("weight" to numberParam("Bodyweight."), "notes" to stringParam("Optional note."), required = listOf("weight")),
         ) { args -> logBodyweight(args) },
-        tool(
-            "create_template",
-            "Create a workout template from catalog exercises. Needs user approval.",
-            "Creating template",
-            parameters(
-                "name" to stringParam("Template name."),
-                "exercises" to arrayParam(
-                    "Exercises in order.",
-                    parameters(
-                        "exercise_id" to stringParam("Exercise id from search_exercises."),
-                        "sets" to integerParam("Sets, default 3."),
-                        "reps" to integerParam("Target reps, default 10."),
-                        required = listOf("exercise_id"),
-                    ),
-                ),
-                required = listOf("name", "exercises"),
-            ),
-        ) { args -> createTemplate(args) },
         tool(
             "start_workout",
             "Start a workout, from a template or empty. Fails if one is already in progress. Needs user approval.",
@@ -118,36 +89,6 @@ internal class WriteTools(
             when (val result = bodyweight.logEntry(entry)) {
                 is AppResult.Success -> toolResult { put("logged", true) }
                 is AppResult.Error -> result.error.toolError("log bodyweight")
-            }
-        }
-    }
-
-    private suspend fun createTemplate(args: ToolArgs): ToolAction {
-        val name = args.requireString("name")
-        val entries = args.objects("exercises")
-        if (entries.isEmpty() || entries.size > MAX_TEMPLATE_EXERCISES) {
-            return ToolAction.Done(toolError("Use 1 to $MAX_TEMPLATE_EXERCISES exercises."))
-        }
-        val planned = mutableListOf<ExerciseInTemplate>()
-        for ((index, entry) in entries.withIndex()) {
-            val id = entry.requireString("exercise_id")
-            val exercise = (exercises.getById(id) as? AppResult.Success)?.data ?: throw ToolArgumentException("Unknown exercise id $id.")
-            val sets = (entry.int("sets") ?: DEFAULT_TEMPLATE_SETS).coerceIn(1, MAX_TEMPLATE_SETS)
-            val reps = (entry.int("reps") ?: DEFAULT_TEMPLATE_REPS).coerceIn(1, MAX_TEMPLATE_REPS)
-            planned += ExerciseInTemplate(
-                exercise = exercise,
-                order = index + 1,
-                targetSets = sets,
-                targetReps = reps,
-                restBetweenSets = exercise.defaultRestSeconds.seconds,
-                setTargets = defaultSetTargets(sets, reps),
-            )
-        }
-        return approval("Create template $name (${planned.size} exercises)") {
-            val template = WorkoutTemplate(id = Uuid.random().toString(), name = name, exercises = planned)
-            when (val result = templates.create(template)) {
-                is AppResult.Success -> toolResult { put("template_id", template.id) }
-                is AppResult.Error -> result.error.toolError("create the template")
             }
         }
     }
@@ -225,7 +166,7 @@ internal class WriteTools(
         }
     }
 
-    private suspend fun weightUnit(): WeightUnit = user.preferencesOrDefault().user.weightUnit
+    private suspend fun weightUnit(): WeightUnit = user.weightUnit()
 }
 
 /** A user-entered number as short text, e.g. 80 or 82.5. */

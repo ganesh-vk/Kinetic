@@ -1,6 +1,7 @@
 package app.kinetic.workout.presentation.assistant
 
 import app.kinetic.workout.assistant.AgentEvent
+import app.kinetic.workout.assistant.ApprovalKind
 import app.kinetic.workout.assistant.AssistantFailure
 import app.kinetic.workout.assistant.AssistantState
 import app.kinetic.workout.assistant.ChatImage
@@ -120,10 +121,10 @@ class AssistantChatScreenModelTest {
         model.send("Log 80")
         advanceUntilIdle()
 
-        assertEquals(request, model.state.value.approval)
+        assertEquals(request, model.state.value.approval?.request)
         assertTrue(model.state.value.isRunning)
 
-        model.approve()
+        model.approve(requireNotNull(model.state.value.approval).id)
         advanceUntilIdle()
 
         assertNull(model.state.value.approval)
@@ -142,7 +143,7 @@ class AssistantChatScreenModelTest {
         model.send("Log 80")
         advanceUntilIdle()
 
-        model.decline()
+        model.decline(requireNotNull(model.state.value.approval).id)
         advanceUntilIdle()
 
         assertNull(model.state.value.approval)
@@ -178,6 +179,65 @@ class AssistantChatScreenModelTest {
         advanceUntilIdle()
         assertEquals("Done", model.state.value.messages.last().text)
         model.onDispose()
+    }
+
+    @Test
+    fun `a repeated tap never answers the next approval`() = runTest {
+        val answers = mutableListOf<Boolean>()
+        val agent = FakeAssistantAgent { approve ->
+            answers += approve(ToolApproval("delete_template", "Push", "Delete template", ApprovalKind.Destructive))
+            answers += approve(ToolApproval("delete_template", "Pull", "Delete template", ApprovalKind.Destructive))
+            emit(AgentEvent.Completed(listOf(ChatItem.Assistant("Done"))))
+        }
+        val model = chatModel(agent, FakeAssistantSettings(metaReady), FakeAssistantConversations())
+        model.send("Delete both")
+        advanceUntilIdle()
+
+        val first = requireNotNull(model.state.value.approval)
+        model.approve(first.id)
+        model.approve(first.id)
+        advanceUntilIdle()
+        model.approve(first.id)
+        advanceUntilIdle()
+
+        val second = requireNotNull(model.state.value.approval)
+        assertEquals("Pull", second.request.summary)
+        assertEquals(listOf(true), answers)
+
+        model.decline(second.id)
+        advanceUntilIdle()
+        assertEquals(listOf(true, false), answers)
+        model.onDispose()
+    }
+
+    @Test
+    fun `stop and new chat never approve and a late tap does nothing`() = runTest {
+        for (leave in listOf(AssistantChatScreenModel::stop, AssistantChatScreenModel::newChat)) {
+            var approved = false
+            val agent = FakeAssistantAgent { approve ->
+                approved = approve(ToolApproval("delete_routine", "PPL", "Delete routine", ApprovalKind.Destructive))
+            }
+            val model = chatModel(agent, FakeAssistantSettings(metaReady), FakeAssistantConversations())
+            model.send("Delete it")
+            advanceUntilIdle()
+            val id = requireNotNull(model.state.value.approval).id
+
+            leave(model)
+            model.approve(id)
+            advanceUntilIdle()
+
+            assertFalse(approved)
+            assertNull(model.state.value.approval)
+            model.onDispose()
+        }
+    }
+
+    @Test
+    fun `tool labels read naturally and old names still work`() {
+        assertEquals(
+            listOf("Create routine", "Delete template", "Template", "Routines", "Routines"),
+            listOf("create_routine", "delete_template", "get_template", "list_routines", "list_plans").map(::toolLabel),
+        )
     }
 
     @Test
@@ -475,8 +535,8 @@ class AssistantChatScreenModelTest {
         advanceUntilIdle()
 
         val reopened = AssistantChatScreenModel(session)
-        assertEquals(request, reopened.state.value.approval)
-        reopened.approve()
+        assertEquals(request, reopened.state.value.approval?.request)
+        reopened.approve(requireNotNull(reopened.state.value.approval).id)
         advanceUntilIdle()
         assertEquals("Logged", reopened.state.value.messages.last().text)
         reopened.onDispose()

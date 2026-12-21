@@ -1,5 +1,8 @@
 package app.kinetic.workout.presentation.plan
 
+import app.kinetic.workout.application.UserDataWriteCoordinator
+import app.kinetic.workout.application.WorkoutProgressionCoordinator
+import app.kinetic.workout.application.movePlanProgress
 import app.kinetic.workout.core.result.DomainError
 import app.kinetic.workout.core.result.fold
 import app.kinetic.workout.domain.model.DEFAULT_PLAN_DURATION_WEEKS
@@ -9,6 +12,7 @@ import app.kinetic.workout.domain.model.WorkoutTemplate
 import app.kinetic.workout.domain.model.renumberContiguously
 import app.kinetic.workout.domain.usecase.PlanUseCases
 import app.kinetic.workout.domain.usecase.TemplateUseCases
+import app.kinetic.workout.domain.usecase.UserUseCases
 import app.kinetic.workout.domain.usecase.plan.PlanTransferUseCases
 import app.kinetic.workout.domain.model.planshare.PlanImportPreview
 import app.kinetic.workout.presentation.BaseScreenModel
@@ -58,6 +62,9 @@ class PlanEditorScreenModel(
     private val planUseCases: PlanUseCases,
     private val templateUseCases: TemplateUseCases,
     private val planTransferUseCases: PlanTransferUseCases? = null,
+    private val userUseCases: UserUseCases? = null,
+    private val progressionCoordinator: WorkoutProgressionCoordinator = WorkoutProgressionCoordinator(),
+    private val writeCoordinator: UserDataWriteCoordinator = UserDataWriteCoordinator(),
 ) : BaseScreenModel() {
     private val _state = MutableStateFlow(PlanEditorUiState())
     val state: StateFlow<PlanEditorUiState> = _state.asStateFlow()
@@ -147,6 +154,7 @@ class PlanEditorScreenModel(
     private var initializedPlanId: String? = null
     private var isInitialized = false
     private var savedEdits: PlanEdits? = null
+    private var savedDayKeys: List<Long> = emptyList()
     private var nextDayKey = 0L
 
     private fun newDayKeys(count: Int): List<Long> = List(count) { nextDayKey++ }
@@ -213,6 +221,7 @@ class PlanEditorScreenModel(
     private fun setLoaded(state: PlanEditorUiState) {
         _state.value = state
         savedEdits = state.edits()
+        savedDayKeys = state.dayKeys
     }
 
     /** True when the editable plan fields differ from the last loaded or saved plan. */
@@ -431,6 +440,7 @@ class PlanEditorScreenModel(
         }
         return try {
             val plan = state.toPlan(durationWeeks)
+            val generation = writeCoordinator.currentGeneration()
             val result = if (state.plan == null) {
                 planUseCases.create(plan)
             } else {
@@ -441,6 +451,7 @@ class PlanEditorScreenModel(
                     initializedPlanId = plan.id
                     isInitialized = true
                     savedEdits = state.edits()
+                    moveProgress(plan.id, state.dayKeys, generation)
                     _state.value = _state.value.copy(
                         plan = plan,
                         isSaving = false,
@@ -473,6 +484,15 @@ class PlanEditorScreenModel(
             )
             false
         }
+    }
+
+    /** Up next and the last completed workout follow workouts that were removed or reordered. */
+    private suspend fun moveProgress(planId: String, dayKeys: List<Long>, generation: Long) {
+        val previousKeys = savedDayKeys
+        savedDayKeys = dayKeys
+        if (dayKeys.take(previousKeys.size) == previousKeys) return
+        val origins = dayKeys.map { key -> previousKeys.indexOf(key).takeIf { it >= 0 } }
+        userUseCases?.movePlanProgress(planId, origins, progressionCoordinator, generation)
     }
 
     private fun mapPlanSaveError(domainError: DomainError, planName: String): String = when (domainError) {

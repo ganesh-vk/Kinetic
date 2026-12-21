@@ -7,7 +7,10 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import app.kinetic.workout.data.local.entity.PlanDayEntity
+import app.kinetic.workout.data.local.entity.TemplateExerciseEntity
+import app.kinetic.workout.data.local.entity.TemplateSetTargetEntity
 import app.kinetic.workout.data.local.entity.WorkoutPlanEntity
+import app.kinetic.workout.data.local.entity.WorkoutTemplateEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.Instant
 
@@ -35,6 +38,29 @@ interface WorkoutPlanDao {
         insertPlan(plan)
         insertDays(days)
     }
+
+    @Transaction
+    suspend fun insertPlanWithNewTemplates(
+        plan: WorkoutPlanEntity,
+        days: List<PlanDayEntity>,
+        templates: List<WorkoutTemplateEntity>,
+        exercises: List<TemplateExerciseEntity>,
+        setTargets: List<TemplateSetTargetEntity>,
+    ) {
+        insertNewTemplates(templates)
+        insertNewTemplateExercises(exercises)
+        insertNewTemplateSetTargets(setTargets)
+        insertPlanWithDays(plan, days)
+    }
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertNewTemplates(templates: List<WorkoutTemplateEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertNewTemplateExercises(exercises: List<TemplateExerciseEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertNewTemplateSetTargets(setTargets: List<TemplateSetTargetEntity>)
 
     @Transaction
     suspend fun updatePlanWithDays(plan: WorkoutPlanEntity, days: List<PlanDayEntity>): Boolean {
