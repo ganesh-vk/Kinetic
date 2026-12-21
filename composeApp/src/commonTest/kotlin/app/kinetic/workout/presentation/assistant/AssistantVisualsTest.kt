@@ -226,7 +226,7 @@ class AssistantVisualsTest {
         advanceUntilIdle()
 
         assertEquals(listOf("Go", "<A>"), session.outline())
-        assertEquals("Log set", session.state.value.approval?.summary)
+        assertEquals("Log set", session.state.value.approval?.request?.summary)
         session.stop()
         assertNull(session.state.value.approval)
     }
