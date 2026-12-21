@@ -255,7 +255,7 @@ private fun ChatTranscript(
         if (state.streamingText.isNotEmpty()) {
             // Shares the key of the message it becomes, so finishing the run does not move the list.
             item(key = "message-${state.messages.size}", contentType = "message") {
-                MessageBubble(ChatBubble(fromUser = false, text = state.streamingText), onOpenImage = onOpenImage)
+                MessageBubble(ChatBubble(fromUser = false, text = state.streamingText), onOpenImage = onOpenImage, streaming = true)
             }
         }
         activity?.let { current ->
@@ -298,12 +298,12 @@ private fun ModelPicker(label: String, onClick: () -> Unit, modifier: Modifier =
 }
 
 @Composable
-private fun MessageBubble(message: ChatBubble, onOpenImage: (ChatImage) -> Unit) {
+private fun MessageBubble(message: ChatBubble, onOpenImage: (ChatImage) -> Unit, streaming: Boolean = false) {
     if (!message.fromUser) {
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (message.text.isNotEmpty()) {
                 SelectionContainer {
-                    AssistantMarkdown(text = message.text, modifier = Modifier.fillMaxWidth())
+                    AssistantMarkdown(text = message.text, modifier = Modifier.fillMaxWidth(), streaming = streaming)
                 }
             }
             if (message.tools.isNotEmpty()) ToolCalls(message.tools)
