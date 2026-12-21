@@ -45,18 +45,19 @@ class HevyCsvExporterTest {
     }
 
     @Test
-    fun superset_groups_export_as_superset_ids_and_round_trip() {
-        fun occurrence(name: String, order: Int, group: Int?) = ExerciseInSession(
-            exercise = Exercise(name.lowercase(), name), order = order, supersetGroup = group,
+    fun superset_id_column_is_kept_with_blank_values() {
+        fun occurrence(name: String, order: Int) = ExerciseInSession(
+            exercise = Exercise(name.lowercase(), name), order = order,
             sets = listOf(RecordedSet(id = 1, reps = 8, weightKg = 20.0)),
         )
-        val session = WorkoutSession("superset", name = "Superset", status = SessionStatus.COMPLETED,
+        val session = WorkoutSession("upper", name = "Upper", status = SessionStatus.COMPLETED,
             startedAt = LocalDateTime(2026, 7, 13, 20, 0).toInstant(utc), endedAt = LocalDateTime(2026, 7, 13, 21, 0).toInstant(utc),
-            exercises = listOf(occurrence("Bench", 0, 1), occurrence("Row", 1, 1), occurrence("Curl", 2, null)))
+            exercises = listOf(occurrence("Bench", 0), occurrence("Row", 1)))
         val csv = exporter.export(listOf(session), utc)
-        assertTrue(csv.lines()[1].contains("\"Bench\",\"1\","))
-        assertTrue(csv.lines()[3].contains("\"Curl\",\"\","))
-        assertEquals(listOf("1", "1", null), parser.parse(csv, utc).workouts.single().exercises.map { it.supersetId })
+        assertTrue(csv.lines()[0].contains("\"exercise_title\",\"superset_id\",\"exercise_notes\""))
+        assertTrue(csv.lines()[1].contains("\"Bench\",\"\","))
+        assertTrue(csv.lines()[2].contains("\"Row\",\"\","))
+        assertEquals(listOf("Bench", "Row"), parser.parse(csv, utc).workouts.single().exercises.map { it.name })
     }
 
     @Test

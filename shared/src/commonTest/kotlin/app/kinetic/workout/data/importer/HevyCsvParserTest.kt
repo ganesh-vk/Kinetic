@@ -59,7 +59,7 @@ class HevyCsvParserTest {
     }
 
     @Test
-    fun skips_uncompleted_rows_and_keeps_superset_ids() {
+    fun skips_uncompleted_rows_and_ignores_superset_ids() {
         val result = parser.parse(
             HEADER + """
                 |"Upper","1 Jun 2026, 08:05","1 Jun 2026, 09:05","","Curl","group-1","",0,failure,,0,,,
@@ -70,8 +70,7 @@ class HevyCsvParserTest {
 
         assertEquals(1, result.skippedRows)
         assertEquals(1, result.setCount)
-        assertTrue(result.warnings.none { "Superset" in it })
-        assertEquals("group-1", result.workouts.single().exercises.single().supersetId)
+        assertEquals("Curl", result.workouts.single().exercises.single().name)
     }
 
     @Test

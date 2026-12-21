@@ -50,6 +50,7 @@ data class SessionExerciseEntity(
     val restBetweenSetsSeconds: Long,
     @ColumnInfo(name = "notes")
     val notes: String?,
+    /** Legacy column: older rows and backups may hold a value. Never read into the domain; always written as null. */
     @ColumnInfo(name = "superset_group", defaultValue = "NULL")
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)

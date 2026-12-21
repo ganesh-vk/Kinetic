@@ -12,7 +12,6 @@ import app.kinetic.workout.data.local.dao.toDomain
 import app.kinetic.workout.data.mapper.toEntity
 import app.kinetic.workout.domain.model.Exercise
 import app.kinetic.workout.domain.model.WorkoutTemplate
-import app.kinetic.workout.domain.model.withNormalizedSupersets
 import app.kinetic.workout.domain.repository.WorkoutTemplateRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -68,7 +67,7 @@ class WorkoutTemplateRepositoryImpl(
                     return@withWrite AppResult.Error(DomainError.TemplateError.ExerciseConflict)
                 }
                 val entity = template.copy(name = trimmedName).toEntity()
-                val exerciseEntities = template.exercises.withNormalizedSupersets().map { it.toEntity(template.id) }
+                val exerciseEntities = template.exercises.map { it.toEntity(template.id) }
                 val targetEntities = template.exercises.flatMap { exercise ->
                     exercise.setTargets.map { it.toEntity(template.id, exercise.order) }
                 }
@@ -107,7 +106,7 @@ class WorkoutTemplateRepositoryImpl(
                     return@withWrite AppResult.Error(DomainError.TemplateError.AlreadyExists)
                 }
                 val entity = template.copy(name = trimmedName).toEntity()
-                val exerciseEntities = template.exercises.withNormalizedSupersets().map { it.toEntity(template.id) }
+                val exerciseEntities = template.exercises.map { it.toEntity(template.id) }
                 val targetEntities = template.exercises.flatMap { exercise ->
                     exercise.setTargets.map { it.toEntity(template.id, exercise.order) }
                 }

@@ -23,7 +23,8 @@ const val KINETIC_BACKUP_VERSION = 1
 internal const val KINETIC_BACKUP_PERIODIC_VERSION = 2
 internal const val KINETIC_BACKUP_PHOTO_VERSION = 3
 internal const val KINETIC_BACKUP_BODYWEIGHT_VERSION = 4
-internal const val KINETIC_BACKUP_SUPERSET_VERSION = 5
+/** Version 5 backups may carry superset groups. They still restore with the groups discarded; exports never use it. */
+internal const val KINETIC_BACKUP_LEGACY_SUPERSET_VERSION = 5
 
 @Serializable
 data class KineticBackup(
@@ -46,6 +47,12 @@ data class KineticBackup(
     val recordedSets: List<RecordedSetEntity>,
     val sessionSummaries: List<SessionSummaryEntity>,
     val analyticsCache: List<AnalyticsCacheEntity>,
+)
+
+/** Superset groups were removed; old rows and backups may still hold them. */
+internal fun KineticBackup.withoutLegacySupersetGroups(): KineticBackup = copy(
+    templateExercises = templateExercises.map { it.copy(supersetGroup = null) },
+    sessionExercises = sessionExercises.map { it.copy(supersetGroup = null) },
 )
 
 /** Plan days have no template foreign key; a deleted template already reads as an empty day, so export it as one. */

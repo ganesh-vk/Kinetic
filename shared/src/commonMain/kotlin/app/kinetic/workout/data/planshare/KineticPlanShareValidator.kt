@@ -153,12 +153,6 @@ object KineticPlanShareValidator {
                     )
                 }
                 validateProgression(exercisePath, exercise, ::requireAt)
-                requireAt(
-                    "$exercisePath.supersetGroup",
-                    exercise.supersetGroup == null || (share.version >= KINETIC_PLAN_SHARE_VERSION && exercise.supersetGroup > 0),
-                    "content",
-                    "Superset group must be positive and requires version 3",
-                )
             }
         }
 

@@ -39,7 +39,7 @@ class HevyCsvExporter {
                         formatDate(session.endedAt, timeZone),
                         session.description.orEmpty(),
                         exercise.exercise.name,
-                        exercise.supersetGroup?.toString().orEmpty(),
+                        "", // superset_id stays blank; the column is kept for Hevy compatibility.
                         exercise.notes.orEmpty(),
                         index.toString(),
                         set.setType.toHevyValue(),

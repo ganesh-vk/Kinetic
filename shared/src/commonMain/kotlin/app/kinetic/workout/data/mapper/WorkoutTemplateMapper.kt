@@ -10,7 +10,6 @@ import app.kinetic.workout.domain.model.SetType
 import app.kinetic.workout.domain.model.TemplateSetTarget
 import app.kinetic.workout.domain.model.WorkoutTemplate
 import app.kinetic.workout.domain.model.defaultSetTargets
-import app.kinetic.workout.domain.model.withNormalizedSupersets
 import kotlin.time.Duration.Companion.seconds
 
 fun WorkoutTemplateEntity.toDomain(exercises: List<ExerciseInTemplate>): WorkoutTemplate =
@@ -18,7 +17,7 @@ fun WorkoutTemplateEntity.toDomain(exercises: List<ExerciseInTemplate>): Workout
         id = id,
         name = name,
         description = description,
-        exercises = exercises.withNormalizedSupersets(),
+        exercises = exercises,
         estimatedDuration = estimatedDurationSeconds?.seconds,
         notes = notes,
     )
@@ -50,7 +49,6 @@ fun TemplateExerciseEntity.toDomain(
         progressionMaxReps = progressionMaxReps,
         progressionIncrementKg = progressionIncrementKg,
         progressionPercentage = progressionPercentage,
-        supersetGroup = supersetGroup,
     )
 
 fun ExerciseInTemplate.toEntity(templateId: String): TemplateExerciseEntity =
@@ -68,7 +66,6 @@ fun ExerciseInTemplate.toEntity(templateId: String): TemplateExerciseEntity =
         progressionMaxReps = progressionMaxReps,
         progressionIncrementKg = progressionIncrementKg,
         progressionPercentage = progressionPercentage,
-        supersetGroup = supersetGroup,
     )
 
 fun TemplateSetTargetEntity.toDomain(): TemplateSetTarget =

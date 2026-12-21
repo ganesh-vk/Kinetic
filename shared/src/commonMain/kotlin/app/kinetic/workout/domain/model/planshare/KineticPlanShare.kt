@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
  */
 const val KINETIC_PLAN_SHARE_FORMAT = "kinetic-plan"
 const val KINETIC_PLAN_SHARE_VERSION = 3
-/** Version 2 added periodic deloads; version 3 added superset groups. */
+/** Version 2 added periodic deloads; version 3 carried superset groups, which are now ignored on import and never exported. */
 internal const val KINETIC_PLAN_SHARE_PERIODIC_VERSION = 2
 
 @Serializable
@@ -73,7 +73,7 @@ data class PlanShareTemplateExercise(
     val progressionMaxReps: Int? = null,
     val progressionIncrementKg: Double? = null,
     val progressionPercentage: Double? = null,
-    /** Consecutive exercises sharing a value form a superset; omitted when ungrouped. */
+    /** Legacy decode-only field so strict decoding accepts version 3 files; ignored and never exported. */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val supersetGroup: Int? = null,

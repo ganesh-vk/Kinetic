@@ -11,7 +11,6 @@ import app.kinetic.workout.domain.model.SessionStatus
 import app.kinetic.workout.domain.model.SetType
 import app.kinetic.workout.domain.model.TemplateSetTarget
 import app.kinetic.workout.domain.model.WorkoutSession
-import app.kinetic.workout.domain.model.withNormalizedSupersets
 import kotlin.time.Duration.Companion.seconds
 
 fun WorkoutSessionEntity.toDomain(exercises: List<ExerciseInSession>): WorkoutSession =
@@ -22,7 +21,7 @@ fun WorkoutSessionEntity.toDomain(exercises: List<ExerciseInSession>): WorkoutSe
         templateNameSnapshot = templateNameSnapshot,
         name = name,
         description = description,
-        exercises = exercises.withNormalizedSupersets(),
+        exercises = exercises,
         startedAt = startedAt,
         endedAt = endedAt,
         status = SessionStatus.valueOf(status),
@@ -63,7 +62,6 @@ fun SessionExerciseEntity.toDomain(
         notes = notes,
         sets = sets,
         plannedSetTargets = plannedSetTargets,
-        supersetGroup = supersetGroup,
     )
 
 fun ExerciseInSession.toEntity(sessionId: String): SessionExerciseEntity =
@@ -77,7 +75,6 @@ fun ExerciseInSession.toEntity(sessionId: String): SessionExerciseEntity =
         targetWeightKg = targetWeightKg,
         restBetweenSetsSeconds = restBetweenSets.inWholeSeconds,
         notes = notes,
-        supersetGroup = supersetGroup,
     )
 
 fun SessionPlannedSetTargetEntity.toDomain(): TemplateSetTarget =
