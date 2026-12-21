@@ -15,6 +15,7 @@ import app.kinetic.workout.presentation.exercise.ImportExerciseCleanupScreenMode
 import app.kinetic.workout.presentation.assistant.AssistantChatScreenModel
 import app.kinetic.workout.presentation.assistant.AssistantChatSession
 import app.kinetic.workout.presentation.assistant.AssistantSettingsScreenModel
+import app.kinetic.workout.presentation.assistant.VisualActions
 import app.kinetic.workout.application.UserDataWriteCoordinator
 import app.kinetic.workout.application.WorkoutProgressionCoordinator
 import app.kinetic.workout.domain.usecase.appdata.ClearAllAppDataUseCase
@@ -98,4 +99,5 @@ val presentationModule = module {
     factory { AssistantSettingsScreenModel(settings = get()) }
     single { AssistantChatSession(agent = get(), settings = get(), conversations = get()) }
     factory { AssistantChatScreenModel(session = get()) }
+    single { VisualActions(templates = get(), plans = get(), sessions = get(), writeCoordinator = get()) }
 }
