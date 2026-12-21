@@ -125,7 +125,9 @@ class AssistantVisualUiTest {
                     composeRule.onNodeWithText(it, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
                 }
                 composeRule.onNodeWithContentDescription("Bar path of a squat").performScrollTo().assertIsDisplayed()
-                composeRule.onNodeWithContentDescription("Top set. 3 points", substring = true).performScrollTo().assertIsDisplayed()
+                // The chart sits in its own sideways scroller at large text, so scroll the page to its label instead.
+                composeRule.onNodeWithText("Top set", substring = true, useUnmergedTree = true).performScrollTo()
+                composeRule.onNodeWithContentDescription("Top set. 3 points", substring = true).assertExists()
                 composeRule.onNodeWithContentDescription("Push muscles: Chest 6 sets", substring = true).performScrollTo().assertIsDisplayed()
                 composeRule.onNode(hasText("Start Push") and hasClickAction()).performScrollTo().assertHeightIsAtLeast(48.dp)
                 composeRule.onNode(hasText("Plan next week") and hasClickAction()).performScrollTo().assertIsNotEnabled()

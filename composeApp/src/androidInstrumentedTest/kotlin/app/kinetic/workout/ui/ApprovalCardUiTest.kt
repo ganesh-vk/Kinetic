@@ -31,7 +31,6 @@ class ApprovalCardUiTest {
     private var approvals = 0
 
     private fun show(approval: ToolApproval) {
-        composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)) {
                 KineticTheme(ThemePresets.default) {
