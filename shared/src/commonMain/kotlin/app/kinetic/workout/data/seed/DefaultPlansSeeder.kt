@@ -108,7 +108,7 @@ object DefaultPlansSeeder {
         return WorkoutPlan(
             id = "default-ppl",
             name = "Push Pull Legs",
-            description = "6-day split: Push, Pull, Legs, Push, Pull, Legs. Great for hypertrophy and strength.",
+            description = "Push, Pull, Legs, Push, Pull, Legs. Great for hypertrophy and strength.",
             days = listOf(
                 WorkoutPlanDay(dayNumber = 1, label = "Push", template = push),
                 WorkoutPlanDay(dayNumber = 2, label = "Pull", template = pull),
@@ -127,7 +127,7 @@ object DefaultPlansSeeder {
     fun getPushTemplate(): WorkoutTemplate {
         return WorkoutTemplate(
             id = "default-ppl-push",
-            name = "Push Day",
+            name = "Push",
             description = "Chest, Shoulders, Triceps",
             exercises = listOf(
                 ExerciseInTemplate(
@@ -158,7 +158,7 @@ object DefaultPlansSeeder {
     fun getPullTemplate(): WorkoutTemplate {
         return WorkoutTemplate(
             id = "default-ppl-pull",
-            name = "Pull Day",
+            name = "Pull",
             description = "Back, Biceps, Rear Delts",
             exercises = listOf(
                 ExerciseInTemplate(
@@ -189,7 +189,7 @@ object DefaultPlansSeeder {
     fun getLegsTemplate(): WorkoutTemplate {
         return WorkoutTemplate(
             id = "default-ppl-legs",
-            name = "Leg Day",
+            name = "Legs",
             description = "Quads, Hamstrings, Glutes, Calves",
             exercises = listOf(
                 ExerciseInTemplate(
@@ -224,7 +224,7 @@ object DefaultPlansSeeder {
         return WorkoutPlan(
             id = "default-upper-lower",
             name = "Upper Lower",
-            description = "4-day split: Upper, Lower, Upper, Lower. Balanced for strength and size.",
+            description = "Upper, Lower, Upper, Lower. Balanced for strength and size.",
             days = listOf(
                 WorkoutPlanDay(dayNumber = 1, label = "Upper", template = upper),
                 WorkoutPlanDay(dayNumber = 2, label = "Lower", template = lower),
@@ -380,7 +380,7 @@ object DefaultPlansSeeder {
         return WorkoutPlan(
             id = "default-full-body",
             name = "Full Body",
-            description = "3-day full body split. Great for beginners and intermediates.",
+            description = "Three full body workouts. Great for beginners and intermediates.",
             days = listOf(
                 WorkoutPlanDay(dayNumber = 1, label = "Full Body", template = fullBody),
                 WorkoutPlanDay(dayNumber = 2, label = "Full Body", template = fullBody),

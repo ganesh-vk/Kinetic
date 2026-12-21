@@ -93,7 +93,6 @@ class DataConsistencyTest {
             period = PlanAdherencePeriod(LocalDate(2026, 9, 1), LocalDate(2026, 9, 29)),
             plannedCompletions = 0,
             skippedOccurrences = 0,
-            rescheduledOccurrences = 0,
             manualCompletions = 2,
             plannedOccurrences = 0,
         )

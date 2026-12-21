@@ -38,12 +38,8 @@ data class WorkoutPreferences(
     val pendingSessionId: String? = null,
     val pendingPlanDayIndex: Int? = null,
     val pendingPlanId: String? = null,
-    /** ISO weekday numbers (Monday = 1) by zero-based plan-day index. */
-    val planDayWeekdays: Map<String, List<Int>> = emptyMap(),
-    /** A scheduling-only cursor used when the current occurrence is skipped. */
+    /** Zero-based index of the workout that is up next after a skip, by plan ID. */
     val upNextPlanDayIndices: Map<String, Int> = emptyMap(),
-    /** ISO local dates for explicitly moved or skipped occurrences. */
-    val upNextDates: Map<String, String> = emptyMap(),
     /** Bounded local event history used by the Data-tab adherence report. */
     val planAdherenceEvents: List<PlanAdherenceEvent> = emptyList(),
     /** User-selected template order; newly created templates follow these IDs. */

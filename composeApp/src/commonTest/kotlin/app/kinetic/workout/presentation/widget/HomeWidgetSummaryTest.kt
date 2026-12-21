@@ -14,7 +14,6 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 class HomeWidgetSummaryTest {
     private val timeZone = TimeZone.UTC
@@ -28,19 +27,17 @@ class HomeWidgetSummaryTest {
 
         assertEquals("Up next", summary.heading)
         assertEquals("No plan", summary.title)
-        assertNull(summary.dateLabel)
         assertEquals("0 / 3 this week", summary.progressLabel)
         assertEquals(0f, summary.progress)
     }
 
     @Test
-    fun `selected plan's next scheduled day uses current template name`() {
+    fun `selected plan's next workout uses current template name`() {
         val preferences = KineticPreferences(
             workout = WorkoutPreferences(
                 selectedPlanId = "b",
                 lastCompletedPlanId = "b",
                 lastCompletedPlanDayIndex = 0,
-                planDayWeekdays = mapOf("b" to listOf(1, 4)),
             ),
         )
 
@@ -51,27 +48,25 @@ class HomeWidgetSummaryTest {
         )
 
         assertEquals("Pull renamed", summary.title)
-        assertEquals("Tomorrow", summary.dateLabel)
     }
 
     @Test
     fun `archived selected plan falls back to first active plan`() {
         val archived = plan("a").copy(archivedAt = LocalDateTime(2026, 1, 1, 0, 0).toInstant(timeZone))
         val preferences = KineticPreferences(
-            workout = WorkoutPreferences(selectedPlanId = "a", planDayWeekdays = mapOf("b" to listOf(3, 5))),
+            workout = WorkoutPreferences(selectedPlanId = "a"),
         )
 
         val summary = summary(plans = listOf(archived, plan("b")), preferences = preferences)
 
         assertEquals("b-1", summary.title)
-        assertEquals("Today", summary.dateLabel)
     }
 
     @Test
-    fun `plan without routines reports nothing scheduled`() {
+    fun `plan without routines reports no workouts`() {
         val empty = WorkoutPlan(id = "a", name = "A", days = listOf(WorkoutPlanDay(1)))
 
-        assertEquals("No workout scheduled", summary(plans = listOf(empty)).title)
+        assertEquals("No workouts", summary(plans = listOf(empty)).title)
     }
 
     @Test
@@ -82,7 +77,6 @@ class HomeWidgetSummaryTest {
 
         assertEquals("In progress", summary.heading)
         assertEquals("Legs", summary.title)
-        assertNull(summary.dateLabel)
     }
 
     @Test
@@ -100,13 +94,6 @@ class HomeWidgetSummaryTest {
 
         assertEquals("3 / 2 this week", summary.progressLabel)
         assertEquals(1f, summary.progress)
-    }
-
-    @Test
-    fun `short date labels`() {
-        assertEquals("Today", shortDateLabel(today, today))
-        assertEquals("Tomorrow", shortDateLabel(LocalDate(2026, 10, 15), today))
-        assertEquals("Sat", shortDateLabel(LocalDate(2026, 10, 17), today))
     }
 
     @Suppress("LongParameterList")

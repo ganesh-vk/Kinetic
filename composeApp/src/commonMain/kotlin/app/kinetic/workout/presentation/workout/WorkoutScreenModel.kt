@@ -13,10 +13,8 @@ import app.kinetic.workout.domain.model.calculateWorkoutPlanTimeline
 import app.kinetic.workout.domain.model.ProgressionDeloadReduction
 import app.kinetic.workout.domain.model.WorkoutPlanPhase
 import app.kinetic.workout.domain.model.withDeloadSetTargets
-import app.kinetic.workout.domain.model.preferences.FirstDayOfWeek
 import app.kinetic.workout.domain.model.preferences.PlanAdherenceEvent
 import app.kinetic.workout.domain.model.preferences.WorkoutPreferences
-import app.kinetic.workout.domain.model.preferences.originalOccurrenceDate
 import app.kinetic.workout.domain.model.preferences.withPlanAdherenceEvent
 import app.kinetic.workout.domain.model.toWorkoutTemplate
 import app.kinetic.workout.domain.model.renumberContiguously
@@ -60,10 +58,8 @@ data class WorkoutUiState(
     val isTemplateTransferBusy: Boolean = false,
     val planImportPreview: PlanImportPreview? = null,
     val isPlanTransferBusy: Boolean = false,
-    val upNextWorkout: PlanSchedule? = null,
-    val scheduledWeekdays: List<Int> = emptyList(),
-    val firstDayOfWeek: FirstDayOfWeek = FirstDayOfWeek.MONDAY,
-    val isScheduleBusy: Boolean = false,
+    val upNextWorkout: UpNextWorkout? = null,
+    val isSkipping: Boolean = false,
     val isPlanLifecycleBusy: Boolean = false,
     val completionPromptPlanId: String? = null,
 )
@@ -90,7 +86,6 @@ class WorkoutScreenModel(
     private var workoutPreferences: WorkoutPreferences? = null
     private var templateOrder: List<String> = emptyList()
     private var completedSessions: List<CompletedPlanSession> = emptyList()
-    private var firstDayOfWeek: FirstDayOfWeek = FirstDayOfWeek.MONDAY
     private var isRemovingPlanDay = false
     private val dismissedCompletionPlanIds = mutableSetOf<String>()
     private val templates = templateUseCases.getAll()
@@ -128,7 +123,6 @@ class WorkoutScreenModel(
                     workoutPreferences = preferences?.workout
                     templateOrder = workoutPreferences?.templateOrder.orEmpty()
                     _uiState.value = _uiState.value.copy(templates = orderTemplates(_uiState.value.templates))
-                    firstDayOfWeek = preferences?.user?.firstDayOfWeek ?: FirstDayOfWeek.MONDAY
                     lastCompletedPlanId = workoutPreferences?.lastCompletedPlanId
                     lastCompletedDayIndex = workoutPreferences?.lastCompletedPlanDayIndex
                     selectedPlanId = workoutPreferences?.selectedPlanId
@@ -287,12 +281,7 @@ class WorkoutScreenModel(
         val requestedPlanId = selectedPlanId
         val active = plans.firstOrNull { it.id == requestedPlanId && !it.isArchived }
             ?: plans.firstOrNull { !it.isArchived }
-        val upNextWorkout = scheduledWorkout(
-            plan = active,
-            preferences = workoutPreferences,
-            firstDayOfWeek = firstDayOfWeek,
-            today = today(),
-        )
+        val upNextWorkout = upNextWorkout(active, workoutPreferences)
         selectedPlanId = active?.id
         if (requestedPlanId != null && requestedPlanId != active?.id) {
             persistSelectedPlan(active?.id)
@@ -311,15 +300,6 @@ class WorkoutScreenModel(
             planProgress = progress,
             nextWorkoutDay = upNextWorkout?.day ?: getNextWorkoutDayForPlan(active),
             upNextWorkout = upNextWorkout,
-            scheduledWeekdays = active?.days?.indices?.map { dayIndex ->
-                configuredWeekday(
-                    plan = active,
-                    dayIndex = dayIndex,
-                    preferences = workoutPreferences ?: WorkoutPreferences(),
-                    firstDayOfWeek = firstDayOfWeek,
-                )
-            }.orEmpty(),
-            firstDayOfWeek = firstDayOfWeek,
             isLoading = false,
             completionPromptPlanId = completionPromptPlanId,
         )
@@ -368,97 +348,41 @@ class WorkoutScreenModel(
         }
     }
 
-    fun setPlanDayWeekday(planId: String, dayIndex: Int, isoWeekday: Int) {
-        val plan = _uiState.value.activePlan
-        if (_uiState.value.isScheduleBusy || plan?.id != planId || dayIndex !in plan.days.indices || isoWeekday !in 1..7) {
-            return
-        }
-        updateSchedulePreferences("Could not update the workout day. Please try again.") { preferences ->
-            val existing = plan.days.indices.map { index ->
-                configuredWeekday(plan, index, preferences, firstDayOfWeek)
-            }.toMutableList()
-            existing[dayIndex] = isoWeekday
-            preferences.copy(planDayWeekdays = preferences.planDayWeekdays + (planId to existing))
-        }
-    }
-
     fun skipUpNext() {
         val plan = _uiState.value.activePlan ?: return
         val current = _uiState.value.upNextWorkout ?: return
-        if (_uiState.value.isScheduleBusy) return
-        updateSchedulePreferences("Could not skip this workout. Please try again.") { preferences ->
-            val routineIndices = plan.days.indices.filter { plan.days[it].template != null }
-            val nextIndex = nextRoutineIndex(routineIndices, current.dayIndex)
-            val nextWeekday = configuredWeekday(plan, nextIndex, preferences, firstDayOfWeek)
-            val baseDate = maxOf(current.date, today())
-            preferences
-                .copy(
-                    upNextPlanDayIndices = preferences.upNextPlanDayIndices + (plan.id to nextIndex),
-                    upNextDates = preferences.upNextDates + (plan.id to dateAfter(baseDate, nextWeekday).toString()),
-                )
-                .withPlanAdherenceEvent(
-                    PlanAdherenceEvent.skippedOccurrence(
-                        planId = current.planId,
-                        planDayIndex = current.dayIndex,
-                        occurrenceDate = preferences.originalOccurrenceDate(
-                            planId = current.planId,
-                            planDayIndex = current.dayIndex,
-                            scheduledDate = current.date,
-                        ),
-                        recordedAtEpochMillis = now().toEpochMilliseconds(),
-                    ),
-                )
-        }
-    }
-
-    fun rescheduleUpNext(expected: PlanSchedule, date: LocalDate) {
-        val occurrence = _uiState.value.upNextWorkout
-        if (_uiState.value.isScheduleBusy) return
-        if (occurrence == null || !occurrence.isSameOccurrence(expected)) {
-            _uiState.value = _uiState.value.copy(message = "This workout is no longer up next.")
-            return
-        }
-        if (date < today()) {
-            _uiState.value = _uiState.value.copy(message = "Choose today or a future date.")
-            return
-        }
-        updateSchedulePreferences("Could not reschedule this workout. Please try again.") { preferences ->
-            preferences
-                .copy(
-                    upNextPlanDayIndices = preferences.upNextPlanDayIndices +
-                        (occurrence.planId to occurrence.dayIndex),
-                    upNextDates = preferences.upNextDates + (occurrence.planId to date.toString()),
-                )
-                .withPlanAdherenceEvent(
-                    PlanAdherenceEvent.rescheduledOccurrence(
-                        planId = occurrence.planId,
-                        planDayIndex = occurrence.dayIndex,
-                        occurrenceDate = preferences.originalOccurrenceDate(
-                            planId = occurrence.planId,
-                            planDayIndex = occurrence.dayIndex,
-                            scheduledDate = occurrence.date,
-                        ),
-                        targetDate = date,
-                        recordedAtEpochMillis = now().toEpochMilliseconds(),
-                    ),
-                )
-        }
-    }
-
-    private fun updateSchedulePreferences(
-        failureMessage: String,
-        update: (WorkoutPreferences) -> WorkoutPreferences,
-    ) {
+        if (_uiState.value.isSkipping) return
+        val nextIndex = nextRoutineIndex(plan.days.indices.filter { plan.days[it].template != null }, current.dayIndex)
+        if (nextIndex == current.dayIndex) return
+        val skipped = PlanAdherenceEvent.skippedWorkout(
+            planId = current.planId,
+            planDayIndex = current.dayIndex,
+            date = today(),
+            recordedAtEpochMillis = now().toEpochMilliseconds(),
+        )
         val generation = writeCoordinator.currentGeneration()
-        _uiState.value = _uiState.value.copy(isScheduleBusy = true, message = null)
+        _uiState.value = _uiState.value.copy(isSkipping = true, message = null)
         scope.launch {
             val result = userUseCases.updatePreferences(
-                { preferences -> preferences.copy(workout = update(preferences.workout)) },
+                { preferences ->
+                    val workout = preferences.workout
+                    // Saved progress may have moved on before this screen saw it; skip each workout once.
+                    if (upNextWorkout(plan, workout)?.dayIndex != current.dayIndex) return@updatePreferences preferences
+                    preferences.copy(
+                        workout = workout
+                            .copy(upNextPlanDayIndices = workout.upNextPlanDayIndices + (plan.id to nextIndex))
+                            .withPlanAdherenceEvent(skipped),
+                    )
+                },
                 generation,
             )
             _uiState.value = _uiState.value.copy(
-                isScheduleBusy = false,
-                message = if (result is AppResult.Error) failureMessage else _uiState.value.message,
+                isSkipping = false,
+                message = if (result is AppResult.Error) {
+                    "Could not skip this workout. Please try again."
+                } else {
+                    _uiState.value.message
+                },
             )
         }
     }
@@ -482,14 +406,7 @@ class WorkoutScreenModel(
                         return@launch
                     }
                     if (planDayIndex != null && planId != null) {
-                        val scheduledDate = _uiState.value.upNextWorkout
-                            ?.takeIf { it.planId == planId && it.dayIndex == planDayIndex }
-                            ?.date
-                        val plannedWorkout = PlannedWorkout(
-                            planId = planId,
-                            dayIndex = planDayIndex,
-                            scheduledDate = scheduledDate,
-                        )
+                        val plannedWorkout = PlannedWorkout(planId = planId, dayIndex = planDayIndex)
                         val pendingResult = userUseCases.updatePreferences(
                             { preferences ->
                                 preferences.copy(
@@ -655,6 +572,7 @@ class WorkoutScreenModel(
                     is AppResult.Success -> updateProgressAfterDayRemoval(
                         planId = planId,
                         removedDayIndex = day.dayNumber - 1,
+                        remainingDays = updatedPlan.days.size,
                         generation = generation,
                     )
                     is AppResult.Error -> {
@@ -670,6 +588,7 @@ class WorkoutScreenModel(
     private suspend fun updateProgressAfterDayRemoval(
         planId: String,
         removedDayIndex: Int,
+        remainingDays: Int,
         generation: Long,
     ) {
         var pendingSessionId: String? = null
@@ -689,7 +608,7 @@ class WorkoutScreenModel(
                     pendingDayIndex = if (removesPendingDay) null else updatedPendingIndex
                 }
                 preferences.copy(
-                    workout = workout.afterPlanDayRemoval(planId, removedDayIndex),
+                    workout = workout.afterPlanDayRemoval(planId, removedDayIndex, remainingDays),
                 )
             },
             generation,
@@ -779,6 +698,7 @@ private fun startFailureMessage(error: DomainError): String =
 private fun WorkoutPreferences.afterPlanDayRemoval(
     planId: String,
     removedDayIndex: Int,
+    remainingDays: Int,
 ): WorkoutPreferences {
     val removesPendingDay = pendingPlanId == planId && pendingPlanDayIndex == removedDayIndex
     val updatedLastCompletedIndex = if (lastCompletedPlanId == planId) {
@@ -791,19 +711,19 @@ private fun WorkoutPreferences.afterPlanDayRemoval(
     } else {
         pendingPlanDayIndex
     }
-    val updatedSchedule = planDayWeekdays[planId]
-        ?.filterIndexed { index, _ -> index != removedDayIndex }
-    val updatedUpNextIndex = upNextPlanDayIndices[planId].shiftAfterRemoval(removedDayIndex)
+    // Removing the workout that is up next moves on to the one after it, wrapping round.
+    val updatedUpNextIndex = upNextPlanDayIndices[planId]?.let { index ->
+        if (index == removedDayIndex) index.takeIf { it < remainingDays } ?: 0
+        else index.shiftAfterRemoval(removedDayIndex)
+    }
     return copy(
         lastCompletedPlanDayIndex = updatedLastCompletedIndex,
         pendingSessionId = if (removesPendingDay) null else pendingSessionId,
         pendingPlanDayIndex = if (removesPendingDay) null else updatedPendingIndex,
         pendingPlanId = if (removesPendingDay) null else pendingPlanId,
-        planDayWeekdays = updatedSchedule?.let { planDayWeekdays + (planId to it) } ?: planDayWeekdays,
         upNextPlanDayIndices = updatedUpNextIndex?.let {
             upNextPlanDayIndices + (planId to it)
         } ?: (upNextPlanDayIndices - planId),
-        upNextDates = if (upNextPlanDayIndices[planId] == removedDayIndex) upNextDates - planId else upNextDates,
     )
 }
 

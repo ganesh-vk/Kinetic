@@ -342,7 +342,7 @@ class PlanEditorScreenModel(
         val state = _state.value
         if (state.isSaving) return
         if (state.days.none { it.dayNumber == dayNumber }) {
-            _state.value = state.copy(error = "Workout day no longer exists")
+            _state.value = state.copy(error = "Workout no longer exists")
             return
         }
         if (state.planName.isBlank()) {
@@ -373,7 +373,7 @@ class PlanEditorScreenModel(
                 return false
             }
             if (_state.value.days.none { it.dayNumber == dayNumber }) {
-                _state.value = _state.value.copy(error = "Workout day no longer exists")
+                _state.value = _state.value.copy(error = "Workout no longer exists")
                 return false
             }
 
@@ -463,7 +463,7 @@ class PlanEditorScreenModel(
         } catch (error: IllegalArgumentException) {
             _state.value = _state.value.copy(
                 isSaving = false,
-                error = "Invalid workout days: ${error.message}",
+                error = "Invalid routine: ${error.message}",
             )
             false
         } catch (_: Exception) {

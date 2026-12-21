@@ -235,7 +235,7 @@ class PlanEditorScreenModelTest {
         advanceUntilIdle()
 
         assertFalse(screenModel.state.value.isSaving)
-        assertEquals("Invalid workout days: duplicate day", screenModel.state.value.error)
+        assertEquals("Invalid routine: duplicate day", screenModel.state.value.error)
     }
 
     @Test

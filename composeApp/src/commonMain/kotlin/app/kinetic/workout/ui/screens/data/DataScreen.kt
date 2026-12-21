@@ -466,13 +466,11 @@ internal fun PlanAdherenceCard(
                     if (maxWidth < 240.dp || LocalDensity.current.fontScale > METRIC_STACK_FONT_SCALE) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             AdherenceMetric("Skipped", monthly.skippedOccurrences, Modifier)
-                            AdherenceMetric("Moved", monthly.rescheduledOccurrences, Modifier)
                             AdherenceMetric("Manual", monthly.manualCompletions, Modifier)
                         }
                     } else {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             AdherenceMetric("Skipped", monthly.skippedOccurrences, Modifier.weight(1f))
-                            AdherenceMetric("Moved", monthly.rescheduledOccurrences, Modifier.weight(1f))
                             AdherenceMetric("Manual", monthly.manualCompletions, Modifier.weight(1f))
                         }
                     }
@@ -500,7 +498,7 @@ internal fun adherenceContentDescription(
 ): String = monthly?.let {
     "Plan adherence: ${it.adherencePercent?.toInt()?.let { percent -> "$percent percent" } ?: "no percentage"}, " +
         "${it.plannedOccurrences} planned, ${it.skippedOccurrences} skipped, " +
-        "${it.rescheduledOccurrences} moved, ${it.manualCompletions} manual."
+        "${it.manualCompletions} manual."
 } ?: "Plan adherence: no activity."
 
 @Composable

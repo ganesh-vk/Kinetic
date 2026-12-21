@@ -25,6 +25,7 @@ import app.kinetic.workout.domain.model.WorkoutSession
 import app.kinetic.workout.domain.model.WorkoutTemplate
 import app.kinetic.workout.domain.model.preferences.KineticPreferences
 import app.kinetic.workout.domain.model.preferences.WorkoutPreferences
+import app.kinetic.workout.domain.stats.PlanAdherenceCalculator
 import app.kinetic.workout.domain.repository.ExerciseRepository
 import app.kinetic.workout.domain.repository.UserRepository
 import app.kinetic.workout.domain.repository.WorkoutPlanRepository
@@ -398,9 +399,7 @@ class WorkoutScreenModelTest {
                         pendingSessionId = "session-1",
                         pendingPlanDayIndex = 2,
                         pendingPlanId = "plan-a",
-                        planDayWeekdays = mapOf("plan-a" to listOf(1, 3, 5)),
                         upNextPlanDayIndices = mapOf("plan-a" to 2),
-                        upNextDates = mapOf("plan-a" to "2026-08-21"),
                     ),
                 ),
             )
@@ -427,9 +426,7 @@ class WorkoutScreenModelTest {
         assertEquals(1, workout?.lastCompletedPlanDayIndex)
         assertEquals(1, workout?.pendingPlanDayIndex)
         assertEquals(1, coordinator.peek("session-1")?.dayIndex)
-        assertEquals(listOf(1, 5), workout?.planDayWeekdays?.get("plan-a"))
         assertEquals(1, workout?.upNextPlanDayIndices?.get("plan-a"))
-        assertEquals("2026-08-21", workout?.upNextDates?.get("plan-a"))
     }
 
     @Test
@@ -722,7 +719,6 @@ class WorkoutScreenModelTest {
                 preferences = base.preferences.copy(
                     workout = base.preferences.workout.copy(
                         upNextPlanDayIndices = mapOf("plan-a" to 0),
-                        upNextDates = mapOf("plan-a" to "2026-08-20"),
                     ),
                 ),
             )
@@ -757,7 +753,6 @@ class WorkoutScreenModelTest {
         assertEquals("plan-a", userRepository.currentUser?.preferences?.workout?.lastCompletedPlanId)
         assertEquals(0, userRepository.currentUser?.preferences?.workout?.lastCompletedPlanDayIndex)
         assertTrue(userRepository.currentUser?.preferences?.workout?.upNextPlanDayIndices.orEmpty().isEmpty())
-        assertTrue(userRepository.currentUser?.preferences?.workout?.upNextDates.orEmpty().isEmpty())
         assertEquals("plan-a-day-2", workoutScreenModel.uiState.value.nextWorkoutDay?.template?.id)
     }
 
@@ -798,112 +793,95 @@ class WorkoutScreenModelTest {
     }
 
     @Test
-    fun `weekday configuration persists and recreates the same local occurrence`() = runTest {
+    fun `repeated skips on one date move the pointer round and stay separate from a completion`() = runTest {
         val userRepository = FakeProgressionUserRepository(testUser("plan-a"))
-        val fixedNow = Instant.parse("2026-08-12T23:30:00Z")
-        val model = createWorkoutScreenModel(
-            plans = listOf(plan("plan-a", 3)),
-            userRepository = userRepository,
-            now = { fixedNow },
-            timeZone = { TimeZone.of("Pacific/Kiritimati") },
+        val sessionRepository = FakeProgressionSessionRepository(
+            session = testSession().copy(startedAt = Instant.parse("2026-08-12T12:00:00Z")),
         )
-        advanceUntilIdle()
-
-        model.setPlanDayWeekday("plan-a", dayIndex = 0, isoWeekday = 7)
-        advanceUntilIdle()
-
-        assertEquals(listOf(7, 3, 5), userRepository.currentUser?.preferences?.workout?.planDayWeekdays?.get("plan-a"))
-        assertEquals(LocalDate(2026, 8, 16), model.uiState.value.upNextWorkout?.date)
-
-        model.onDispose()
-        val recreated = createWorkoutScreenModel(
-            plans = listOf(plan("plan-a", 3)),
-            userRepository = userRepository,
-            now = { fixedNow },
-            timeZone = { TimeZone.of("Pacific/Kiritimati") },
-        )
-        advanceUntilIdle()
-
-        assertEquals(7, recreated.uiState.value.scheduledWeekdays.first())
-        assertEquals(LocalDate(2026, 8, 16), recreated.uiState.value.upNextWorkout?.date)
-    }
-
-    @Test
-    fun `skip advances only schedule cursor and reschedule changes only occurrence date`() = runTest {
-        val userRepository = FakeProgressionUserRepository(testUser("plan-a"))
-        val fixedNow = Instant.parse("2026-08-12T12:00:00Z")
-        val model = createWorkoutScreenModel(
-            plans = listOf(plan("plan-a", 3)),
-            userRepository = userRepository,
-            now = { fixedNow },
-        )
-        advanceUntilIdle()
-
-        model.skipUpNext()
-        advanceUntilIdle()
-
-        val skipped = assertNotNull(userRepository.currentUser?.preferences?.workout)
-        assertEquals("plan-a", skipped.lastCompletedPlanId)
-        assertEquals(null, skipped.lastCompletedPlanDayIndex)
-        assertEquals(1, skipped.upNextPlanDayIndices["plan-a"])
-        assertEquals("2026-08-19", skipped.upNextDates["plan-a"])
-        assertEquals("plan-a-day-2", model.uiState.value.nextWorkoutDay?.template?.id)
-
-        model.rescheduleUpNext(assertNotNull(model.uiState.value.upNextWorkout), LocalDate(2026, 8, 22))
-        advanceUntilIdle()
-
-        val rescheduled = assertNotNull(userRepository.currentUser?.preferences?.workout)
-        assertEquals(1, rescheduled.upNextPlanDayIndices["plan-a"])
-        assertEquals("2026-08-22", rescheduled.upNextDates["plan-a"])
-        assertEquals("plan-a", rescheduled.lastCompletedPlanId)
-    }
-
-    @Test
-    fun `reschedule aborts when the dialog occurrence is no longer up next`() = runTest {
-        val userRepository = FakeProgressionUserRepository(testUser("plan-a"))
-        val fixedNow = Instant.parse("2026-08-12T12:00:00Z")
-        val model = createWorkoutScreenModel(
-            plans = listOf(plan("plan-a", 3)),
-            userRepository = userRepository,
-            now = { fixedNow },
-        )
-        advanceUntilIdle()
-        val dialogOccurrence = assertNotNull(model.uiState.value.upNextWorkout)
-
-        model.skipUpNext()
-        advanceUntilIdle()
-        val skipped = assertNotNull(userRepository.currentUser?.preferences?.workout)
-
-        model.rescheduleUpNext(dialogOccurrence, LocalDate(2026, 8, 30))
-        advanceUntilIdle()
-
-        assertEquals("This workout is no longer up next.", model.uiState.value.message)
-        assertEquals(skipped, userRepository.currentUser?.preferences?.workout)
-    }
-
-    @Test
-    fun `past reschedule and preference failure do not mutate schedule`() = runTest {
-        val userRepository = FakeProgressionUserRepository(testUser("plan-a"))
-        val fixedNow = Instant.parse("2026-08-12T12:00:00Z")
+        val coordinator = WorkoutProgressionCoordinator()
         val model = createWorkoutScreenModel(
             plans = listOf(plan("plan-a", 2)),
             userRepository = userRepository,
-            now = { fixedNow },
+            sessionRepository = sessionRepository,
+            progressionCoordinator = coordinator,
+            now = { Instant.parse("2026-08-12T12:00:00Z") },
         )
         advanceUntilIdle()
 
-        model.rescheduleUpNext(assertNotNull(model.uiState.value.upNextWorkout), LocalDate(2026, 8, 11))
+        listOf(1, 0, 1, 0).forEach { expectedIndex ->
+            model.skipUpNext()
+            advanceUntilIdle()
+            assertEquals(expectedIndex, model.uiState.value.upNextWorkout?.dayIndex)
+            assertFalse(model.uiState.value.isSkipping)
+        }
+        assertEquals(null, userRepository.currentUser?.preferences?.workout?.lastCompletedPlanDayIndex)
+
+        coordinator.register("session-1", PlannedWorkout("plan-a", 0))
+        WorkoutCompletionWorkflow(userUseCases(userRepository), coordinator, { TimeZone.UTC })
+            .record(testSession().copy(startedAt = Instant.parse("2026-08-12T12:00:00Z"), status = SessionStatus.COMPLETED), 0)
         advanceUntilIdle()
-        assertEquals("Choose today or a future date.", model.uiState.value.message)
-        assertTrue(userRepository.currentUser?.preferences?.workout?.upNextDates.orEmpty().isEmpty())
+
+        val date = LocalDate(2026, 8, 12)
+        val report = PlanAdherenceCalculator.calculate(
+            userRepository.currentUser!!.preferences.workout.planAdherenceEvents, date, date,
+        )
+        assertEquals(4, report.skippedOccurrences)
+        assertEquals(1, report.plannedCompletions)
+        assertEquals(5, report.plannedOccurrences)
+        assertEquals(1, model.uiState.value.upNextWorkout?.dayIndex)
+    }
+
+    @Test
+    fun `skipping the only workout records nothing`() = runTest {
+        val userRepository = FakeProgressionUserRepository(testUser("plan-a"))
+        val model = createWorkoutScreenModel(plans = listOf(plan("plan-a", 1)), userRepository = userRepository)
+        advanceUntilIdle()
+
+        model.skipUpNext()
+        advanceUntilIdle()
+
+        assertEquals(0, userRepository.preferenceUpdateCalls)
+        assertEquals(0, model.uiState.value.upNextWorkout?.dayIndex)
+    }
+
+    @Test
+    fun `failed skip keeps the pointer and reports a retryable error`() = runTest {
+        val userRepository = FakeProgressionUserRepository(testUser("plan-a"))
+        val model = createWorkoutScreenModel(plans = listOf(plan("plan-a", 2)), userRepository = userRepository)
+        advanceUntilIdle()
 
         userRepository.preferenceUpdateResult = AppResult.Error(DomainError.UserError.NotFound)
         model.skipUpNext()
         advanceUntilIdle()
 
         assertEquals("Could not skip this workout. Please try again.", model.uiState.value.message)
-        assertTrue(userRepository.currentUser?.preferences?.workout?.upNextPlanDayIndices.orEmpty().isEmpty())
-        assertFalse(model.uiState.value.isScheduleBusy)
+        assertEquals(0, model.uiState.value.upNextWorkout?.dayIndex)
+        assertFalse(model.uiState.value.isSkipping)
+    }
+
+    @Test
+    fun `removing the workout that is up next moves to the one after it`() = runTest {
+        // Removing the middle of three keeps index 1 (the former third); removing the last wraps to the first.
+        listOf(1 to 1, 2 to 0).forEach { (removed, expected) ->
+            val routine = plan("plan-a", 3)
+            val user = testUser("plan-a", lastCompletedDayIndex = 0).let { base ->
+                base.copy(preferences = base.preferences.copy(workout = base.preferences.workout.copy(
+                    upNextPlanDayIndices = mapOf("plan-a" to removed),
+                )))
+            }
+            val userRepository = FakeProgressionUserRepository(user)
+            val model = createWorkoutScreenModel(
+                userRepository = userRepository,
+                planRepository = FakeProgressionPlanRepository(listOf(routine)),
+                templateRepository = FakeProgressionTemplateRepository(flowOf(routine.days.mapNotNull { it.template })),
+            )
+            advanceUntilIdle()
+
+            model.removeDayFromPlan(routine.id, routine.days[removed])
+            advanceUntilIdle()
+
+            assertEquals(expected, userRepository.currentUser?.preferences?.workout?.upNextPlanDayIndices?.get("plan-a"))
+        }
     }
 
     @Test
