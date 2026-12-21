@@ -54,9 +54,9 @@ internal fun ApprovalCard(
         armed = true
     }
     KineticCard(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Column(
-                modifier = Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(end = 8.dp),
+                modifier = Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Column(modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
@@ -72,7 +72,7 @@ internal fun ApprovalCard(
                 approval.preview.forEach { section -> PreviewSection(section) }
             }
             FlowRow(
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             ) {
                 TextButton(onClick = onDecline, enabled = armed, modifier = Modifier.heightIn(min = 48.dp)) { Text("Decline") }

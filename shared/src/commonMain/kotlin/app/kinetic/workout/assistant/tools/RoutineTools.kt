@@ -48,7 +48,8 @@ internal class RoutineTools(
         writeTool(
             "create_routine",
             "Create a routine: 1-$MAX_ROUTINE_WORKOUTS workouts done in order, each an existing template or a new one defined " +
-                "here. Saves everything in one step, so don't call create_template first. Default length 8 weeks. Needs user approval.",
+                "here. Saves everything in one step, so don't call create_template first. Default length 8 weeks. Workouts have no days: name them by focus, e.g. Push, not Push Day. " +
+                "Needs user approval.",
             "Creating routine",
             parameters(
                 listOf(

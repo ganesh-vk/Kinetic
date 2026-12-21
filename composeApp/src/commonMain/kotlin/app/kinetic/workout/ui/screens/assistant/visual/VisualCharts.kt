@@ -86,6 +86,7 @@ private fun Line(block: VisualBlock.Chart, description: String) {
         description = description,
         axisMinimum = minimum,
         axisMinLabel = compactNumber(minimum),
+        showLatest = true,
     )
 }
 
@@ -98,7 +99,7 @@ private fun Bars(block: VisualBlock.Chart, description: String) {
         }
     }
     Spacer(Modifier.padding(top = 10.dp))
-    BarChart(bars, ::compactNumber, description) {
+    BarChart(bars, ::compactNumber, description, showLatest = true) {
         // One label per bar would collide, so only the ends are named; tapping a bar names the rest.
         listOf(block.points.first().label, block.points.last().label).take(block.points.size).forEachIndexed { index, label ->
             if (index > 0) Spacer(Modifier.weight(1f))
@@ -142,7 +143,6 @@ internal fun MusclesBlock(block: VisualBlock.Muscles) {
 @Composable
 internal fun BalanceBlock(block: VisualBlock.Balance) {
     val muscles = remember(block) { RadarMuscle.entries.map { RadarMuscleDistribution(it, block.sets[it] ?: 0.0, 0.0) } }
-    BlockLabel(block.label)
     RadarChart(muscles, currentLabel = block.label, previousLabel = null)
 }
 

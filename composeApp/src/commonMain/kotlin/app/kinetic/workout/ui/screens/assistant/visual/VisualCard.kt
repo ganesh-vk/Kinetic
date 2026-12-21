@@ -62,9 +62,15 @@ class VisualHandlers(
 internal fun VisualCard(visual: Visual, canSend: Boolean, handlers: VisualHandlers, modifier: Modifier = Modifier) {
     // List positions are reused between chats; slider values and messages belong to this visual only.
     key(visual) {
-        DataSection(title = visual.title, modifier = modifier) {
-            visual.rows.forEach { row ->
-                if (row.size == 1) Block(row.single(), canSend, handlers) else BlockRow(row, canSend, handlers)
+        val only = visual.rows.singleOrNull()?.singleOrNull()
+        if (only is VisualBlock.Template || only is VisualBlock.Routine) {
+            // These cards carry their own name, so a section title would only repeat it.
+            Box(modifier) { Block(only, canSend, handlers) }
+        } else {
+            DataSection(title = visual.title, modifier = modifier) {
+                visual.rows.forEach { row ->
+                    if (row.size == 1) Block(row.single(), canSend, handlers) else BlockRow(row, canSend, handlers)
+                }
             }
         }
     }

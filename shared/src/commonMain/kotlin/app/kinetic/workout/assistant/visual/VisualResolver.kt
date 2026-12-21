@@ -149,7 +149,7 @@ internal class VisualResolver(
                 points = shown,
                 unit = chartUnit,
                 bars = request.bars,
-                zoomed = request.metric == ChartMetric.Bodyweight && !request.bars,
+                zoomed = !request.bars && (request.metric == ChartMetric.Bodyweight || request.exerciseId != null),
             )
             return Resolved(chart, chartSummary(chart, points.size))
         }

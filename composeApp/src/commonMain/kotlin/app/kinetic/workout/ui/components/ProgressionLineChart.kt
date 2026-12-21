@@ -49,6 +49,7 @@ fun ProgressionLineChart(
     description: String? = null,
     axisMinimum: Double = 0.0,
     axisMinLabel: String = "0",
+    showLatest: Boolean = false,
 ) {
     var selectedIndex by remember(data, unit) { mutableStateOf<Int?>(null) }
     if (data.isEmpty()) {
@@ -86,7 +87,7 @@ fun ProgressionLineChart(
             .fillMaxWidth()
             .padding(top = 10.dp),
     ) {
-        ChartSelectedValue(readouts, selectedIndex, color = primaryColor)
+        ChartSelectedValue(readouts, selectedIndex ?: data.lastIndex.takeIf { showLatest }, color = primaryColor)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             Column(Modifier.horizontalScroll(rememberScrollState()).width(maxOf(maxWidth, minPlotWidth))) {
                 Row(Modifier.fillMaxWidth()) {

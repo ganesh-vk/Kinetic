@@ -62,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
@@ -132,6 +133,11 @@ fun AssistantChatScreen(
             IconButton(onClick = onOpenHistory) {
                 Icon(MaterialSymbols.Outlined.History, contentDescription = "History")
             }
+        }
+        // The keyboard would leave little room to read what is being approved.
+        val focusManager = LocalFocusManager.current
+        LaunchedEffect(state.approval?.id) {
+            if (state.approval != null) focusManager.clearFocus()
         }
         // The card sits below the transcript so its buttons stay in view; the transcript gives up the height it needs.
         Column(modifier = Modifier.weight(1f)) {
@@ -369,7 +375,9 @@ private fun ImagePreview(image: ChatImage, onDismiss: () -> Unit) {
 @Composable
 private fun ToolCalls(tools: List<ToolCallView>) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val failed = tools.any { it.failed }
+    val byLabel = tools.groupBy { it.label }
+    // A call the assistant went on to correct is not worth alarming anyone about.
+    val failed = byLabel.values.any { it.last().failed }
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -391,7 +399,7 @@ private fun ToolCalls(tools: List<ToolCallView>) {
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = tools.joinToString(" · ") { it.label },
+                    text = byLabel.entries.joinToString(" · ") { (label, calls) -> if (calls.size == 1) label else "$label ×${calls.size}" },
                     style = MaterialTheme.typography.labelLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

@@ -153,6 +153,7 @@ internal fun BarChart(
     axisTick: (Double) -> String,
     description: String,
     modifier: Modifier = Modifier,
+    showLatest: Boolean = false,
     axisLabels: @Composable RowScope.() -> Unit,
 ) {
     val values = remember(bars) { bars.map { it.value } }
@@ -164,7 +165,7 @@ internal fun BarChart(
     val chartHeight = 130.dp * LocalDensity.current.fontScale
     var inspectedIndex by remember(bars) { mutableStateOf<Int?>(null) }
     val density = LocalDensity.current
-    ChartSelectedValue(remember(bars) { bars.map { it.readout } }, inspectedIndex, color = selectedBarColor)
+    ChartSelectedValue(remember(bars) { bars.map { it.readout } }, inspectedIndex ?: bars.lastIndex.takeIf { showLatest }, color = selectedBarColor)
     DataChartViewport {
         Column(modifier = modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().height(chartHeight)) {

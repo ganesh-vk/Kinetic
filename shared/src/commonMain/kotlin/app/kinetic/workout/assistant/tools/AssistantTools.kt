@@ -120,7 +120,8 @@ internal class ToolArgs(val json: JsonObject, private val path: String = "") {
 
     private fun value(name: String): JsonElement? = json[name]?.takeUnless { it is JsonNull }
 
-    fun has(name: String): Boolean = value(name) != null
+    /** Blank text counts as omitted too; some models send "" for fields they don't use. */
+    fun has(name: String): Boolean = value(name)?.let { it !is JsonPrimitive || !it.isString || it.content.isNotBlank() } ?: false
 
     fun string(name: String): String? {
         val value = value(name) ?: return null

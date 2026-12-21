@@ -26,7 +26,7 @@ private val TEMPLATE_ID = "template_id" to stringParam("Id from list_templates."
 
 /** A whole new template; create_routine accepts the same object inline. */
 internal val NEW_TEMPLATE_PARAMETERS: JsonObject = parameters(
-    "name" to stringParam("Unique template name."),
+    "name" to stringParam("Unique template name by focus, e.g. Push; never a day."),
     "description" to stringParam("Optional."),
     "exercises" to arrayParam(
         "1-$MAX_TEMPLATE_EXERCISES exercises in order.",

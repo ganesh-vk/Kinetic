@@ -7,6 +7,7 @@ import app.kinetic.workout.assistant.ChatItem
 import app.kinetic.workout.assistant.Conversation
 import app.kinetic.workout.assistant.ToolApproval
 import app.kinetic.workout.assistant.ToolCall
+import app.kinetic.workout.assistant.visual.Visual
 import app.kinetic.workout.assistant.visual.VisualAction
 import app.kinetic.workout.core.result.AppResult
 import app.kinetic.workout.core.result.DomainError
@@ -201,6 +202,19 @@ class AssistantVisualsTest {
         val unreadable = tool("{\"shown\":true}\n{\"title\":")
         assertFalse(unreadable.failed)
         assertEquals("{\"shown\":true}", unreadable.output)
+    }
+
+    @Test
+    fun `rejected attempts disappear once the visual is shown`() {
+        val items = listOf(
+            ChatItem.Assistant("", listOf(search, showA)), found, ChatItem.ToolResult("a", "show", "{\"error\":\"Bad\"}"),
+            ChatItem.Assistant("", listOf(showA)), ChatItem.ToolResult("a", "show", "{}"),
+        )
+        val visual = Visual("A", emptyList())
+        val bubbles = chatBubbles(items) { output -> visual.takeIf { output == "{}" } }
+
+        assertEquals(listOf("Search exercises"), bubbles.first().tools.map { it.label })
+        assertEquals(listOf(null, visual), bubbles.map { it.visual })
     }
 
     @Test

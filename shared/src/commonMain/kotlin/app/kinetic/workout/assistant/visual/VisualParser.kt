@@ -14,6 +14,7 @@ internal const val MAX_JSON_DEPTH = 8
 internal const val MAX_BLOCKS = 16
 internal const val MAX_ROW_BLOCKS = 4
 internal const val MAX_LABEL_LENGTH = 80
+private const val MAX_DESCRIPTION_LENGTH = 300
 internal const val MAX_TEXT_LENGTH = 600
 internal const val MAX_EXAMPLE_POINTS = 40
 internal const val MAX_SHAPES = 60
@@ -274,7 +275,7 @@ private fun drawing(block: BlockReader): BlockRequest {
     if (shapes.isEmpty()) invalid("shapes is required.")
     return BlockRequest.Ready(
         VisualBlock.Drawing(
-            label = block.requireText("label"),
+            label = block.requireText("label", MAX_DESCRIPTION_LENGTH),
             height = (block.number("height", MIN_DRAWING_HEIGHT, MAX_DRAWING_HEIGHT) ?: DEFAULT_DRAWING_HEIGHT).toFloat(),
             shapes = shapes.mapIndexed { index, shape -> within("shapes[$index]") { shape(shape) } },
         ),

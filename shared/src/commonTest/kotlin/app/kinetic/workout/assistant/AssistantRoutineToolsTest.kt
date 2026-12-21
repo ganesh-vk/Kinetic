@@ -71,6 +71,13 @@ class AssistantRoutineToolsTest {
     }
 
     @Test
+    fun `blank ids sent alongside a new template count as omitted`() = runTest {
+        library.call("create_routine", """{"name":"Mix","workouts":[{"template_id":"","new_template":{"name":"Back","exercises":[{"exercise_id":"row"}]}}]}""")
+
+        assertEquals("Back", library.plans.value.single { it.name == "Mix" }.days.single().template?.name)
+    }
+
+    @Test
     fun `create leaves the active routine alone unless asked`() = runTest {
         library.call("create_routine", """{"name":"B","workouts":[{"template_id":"push"}]}""")
 

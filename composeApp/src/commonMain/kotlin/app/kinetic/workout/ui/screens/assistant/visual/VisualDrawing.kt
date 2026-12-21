@@ -68,7 +68,7 @@ internal fun DrawingBlock(block: VisualBlock.Drawing) {
     val textStyle = MaterialTheme.typography.labelMedium
     val density = LocalDensity.current
     val paths = remember(block) { block.shapes.map(::shapePath) }
-    BlockLabel(block.label)
+    // The label describes the drawing for screen readers; on screen the card title already names it.
     Spacer(
         Modifier.widthIn(max = MAX_DRAWING_DP.dp).fillMaxWidth().aspectRatio(DRAWING_WIDTH / block.height).clipToBounds()
             .described(block.label)

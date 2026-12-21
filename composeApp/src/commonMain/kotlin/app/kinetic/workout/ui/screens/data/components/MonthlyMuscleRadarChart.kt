@@ -145,7 +145,7 @@ internal fun RadarChart(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChartSelectedValue(values.mapIndexed { index, value ->
             ChartValue("${if (index < AXIS_COUNT) currentLabel else previousLabel} · ${RADAR_ORDER[index % AXIS_COUNT].label}", formatSetsCount(value), "sets")
-        }, selectedIndex, color = if ((selectedIndex ?: 0) < AXIS_COUNT) currentMonthColor
+        }, selectedIndex ?: values.indices.maxByOrNull { values[it] }.takeIf { previousLabel == null }, color = if ((selectedIndex ?: 0) < AXIS_COUNT) currentMonthColor
             else MaterialTheme.colorScheme.onSurfaceVariant)
         Text("0–${formatSetsCount(maxValue)} sets", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)

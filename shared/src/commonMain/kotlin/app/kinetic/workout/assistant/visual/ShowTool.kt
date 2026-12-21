@@ -13,7 +13,7 @@ import kotlinx.serialization.json.putJsonArray
 
 private const val DESCRIPTION =
     "Show a native visual in your reply when it explains better than text. Text before the call appears above it. " +
-        "The user sees it, so don't repeat it; use the returned numbers in your text. " +
+        "The user sees it, so never show the same thing twice or restate it; use the returned numbers in your text. " +
         "Blocks: text; stat (label, value, delta); progress (label, fraction 0-1); button (label, action); " +
         "one_rep_max and plates calculators (weight, reps); line or bar chart of the user's data (label, metric, range, exercise_id) " +
         "or of points you make up, marked Example; muscle_map (template_id, session_id or range); muscle_balance (range); " +

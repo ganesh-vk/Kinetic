@@ -374,7 +374,10 @@ fun chatBubbles(
                     val result = results.firstOrNull { it.callId == call.id }
                     val shown = result?.takeIf { it.name == SHOW_TOOL }?.let { visual(it.output) }
                     when {
-                        shown != null -> bubbles += ChatBubble(fromUser = false, text = "", visual = shown)
+                        shown != null -> {
+                            bubbles.dropFailedShows()
+                            bubbles += ChatBubble(fromUser = false, text = "", visual = shown)
+                        }
                         result != null || !running -> bubbles.addTool(toolCallView(call, result))
                     }
                 }
@@ -391,6 +394,14 @@ private fun toolCallView(call: ToolCall, result: ChatItem.ToolResult?): ToolCall
     arguments = call.arguments,
     output = result?.modelOutput().orEmpty(),
 )
+
+/** Once a visual appears, the rejected attempts right before it are only noise. */
+private fun MutableList<ChatBubble>.dropFailedShows() {
+    val previous = lastOrNull() ?: return
+    val kept = previous.tools.filterNot { it.failed && it.label == toolLabel(SHOW_TOOL) }
+    if (kept.size == previous.tools.size) return
+    if (kept.isEmpty() && previous.text.isEmpty()) removeAt(lastIndex) else this[lastIndex] = previous.copy(tools = kept)
+}
 
 private fun MutableList<ChatBubble>.addTool(tool: ToolCallView) {
     val previous = lastOrNull()

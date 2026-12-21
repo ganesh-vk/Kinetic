@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import app.kinetic.workout.assistant.visual.VisualBlock
 import app.kinetic.workout.core.display.displayWeightToKg
 import app.kinetic.workout.core.display.kgToDisplay
+import app.kinetic.workout.core.display.toFixedDecimals
 import app.kinetic.workout.core.display.weightUnitLabel
 import app.kinetic.workout.domain.model.preferences.WeightUnit
 import app.kinetic.workout.domain.stats.OneRepMaxCalculator
@@ -47,7 +48,7 @@ internal fun OneRepMaxCalculatorBlock(block: VisualBlock.OneRepMax) {
         Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
             BlockLabel("Estimated one-rep max")
             Text(
-                text = estimate?.let { weightText(it, block.unit) } ?: "—",
+                text = estimate?.let { "${it.kgToDisplay(block.unit).toDouble().toFixedDecimals(1)} ${weightUnitLabel(block.unit).lowercase()}" } ?: "—",
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -92,4 +93,4 @@ private fun ValueSlider(label: String, valueText: String, value: Float, range: C
     }
 }
 
-private fun weightText(kg: Double, unit: WeightUnit): String = "${kg.kgToDisplay(unit)} ${weightUnitLabel(unit)}"
+private fun weightText(kg: Double, unit: WeightUnit): String = "${kg.kgToDisplay(unit)} ${weightUnitLabel(unit).lowercase()}"
