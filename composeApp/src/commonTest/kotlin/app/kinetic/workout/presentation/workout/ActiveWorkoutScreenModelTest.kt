@@ -17,7 +17,6 @@ import app.kinetic.workout.ui.components.SetInputState
 import app.kinetic.workout.domain.model.SessionStatus
 import app.kinetic.workout.domain.model.SetType
 import app.kinetic.workout.domain.model.WorkoutSession
-import app.kinetic.workout.domain.model.withNormalizedSupersets
 import app.kinetic.workout.domain.model.User
 import app.kinetic.workout.domain.model.preferences.KineticPreferences
 import app.kinetic.workout.domain.model.preferences.TimerPreferences
@@ -2047,43 +2046,29 @@ class ActiveWorkoutScreenModelTest {
     }
 
     @Test
-    fun `superset rest starts only after the last exercise of the group with its rest`() = runTest {
+    fun `rest starts after every completed set of consecutive exercises`() = runTest {
         val first = Exercise(id = "first", name = "First", defaultRestSeconds = 60)
         val second = Exercise(id = "second", name = "Second", defaultRestSeconds = 45)
-        val third = Exercise(id = "third", name = "Third", defaultRestSeconds = 30)
         val session = activeSession(first).copy(exercises = listOf(
             ExerciseInSession(sessionExerciseId = 1, exercise = first, order = 0),
             ExerciseInSession(sessionExerciseId = 2, exercise = second, order = 1),
-            ExerciseInSession(sessionExerciseId = 3, exercise = third, order = 2),
         ))
         val timers = FakeTimerServiceManager()
         val model = activeScreenModel(
             FakeActiveSessionRepository(session),
-            FakeActiveExerciseRepository(listOf(first, second, third)),
+            FakeActiveExerciseRepository(listOf(first, second)),
             timers,
             timerUser(defaultRestSeconds = 90),
         )
         advanceUntilIdle()
-        model.supersetWithNext(1)
-        advanceUntilIdle()
-        assertEquals(listOf(1, 1, null), model.uiState.value.session?.exercises?.map { it.supersetGroup })
 
-        model.logSet(0, 1, 8, 50.0, SetType.Normal, null)
-        runCurrent()
-        assertEquals(0, model.timerState.value.restTimerSeconds)
-        assertTrue(timers.startedDurations.isEmpty())
-
-        model.logSet(1, 1, 8, 50.0, SetType.Normal, null)
-        runCurrent()
-        assertEquals(45, model.timerState.value.restTimerSeconds)
-        assertEquals(45_000L, timers.startedDurations.last())
-
-        model.removeFromSuperset(2)
-        advanceUntilIdle()
-        assertEquals(listOf(null, null, null), model.uiState.value.session?.exercises?.map { it.supersetGroup })
-        model.logSet(0, 2, 8, 50.0, SetType.Normal, null)
-        runCurrent()
-        assertEquals(60, model.timerState.value.restTimerSeconds)
+        listOf(0 to 60, 1 to 45, 0 to 60).forEachIndexed { index, (order, rest) ->
+            model.logSet(order, index + 1, 8, 50.0, SetType.Normal, null)
+            runCurrent()
+            assertEquals(rest, model.timerState.value.restTimerSeconds)
+            assertEquals(rest * 1_000L, timers.startedDurations.last())
+        }
+        assertEquals(3, timers.startedDurations.size)
         model.onDispose()
     }
 
@@ -2490,13 +2475,6 @@ private class FakeActiveSessionRepository(
     var reorderResult: AppResult<Unit> = AppResult.Success(Unit)
 
     override suspend fun getActiveSession(): WorkoutSession? = active.value
-
-    override suspend fun updateSupersetGroups(sessionId: String, groupsByOccurrenceId: Map<Long, Int?>): AppResult<WorkoutSession> {
-        active.value = active.value.copy(exercises = active.value.exercises.map {
-            if (it.sessionExerciseId in groupsByOccurrenceId) it.copy(supersetGroup = groupsByOccurrenceId[it.sessionExerciseId]) else it
-        }.withNormalizedSupersets())
-        return AppResult.Success(active.value)
-    }
 
     override suspend fun getSessionById(sessionId: String): AppResult<WorkoutSession> =
         if (sessionId == active.value.sessionId) AppResult.Success(active.value)

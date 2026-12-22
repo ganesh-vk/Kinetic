@@ -16,8 +16,8 @@ import kotlinx.serialization.json.jsonPrimitive
 
 private const val FORMAT = "kinetic-template"
 private const val VERSION = 1
-/** Version 2 adds superset groups; ungrouped templates stay version 1 for older readers. */
-private const val SUPERSET_VERSION = 2
+/** Version 2 files carried superset groups. They still import with the groups ignored; exports stay version 1. */
+private const val LEGACY_SUPERSET_VERSION = 2
 
 @Serializable
 data class KineticTemplateShare(
@@ -37,10 +37,8 @@ object KineticTemplateShareCodec {
     private val json = Json { encodeDefaults = true; explicitNulls = true; ignoreUnknownKeys = false }
 
     fun encode(template: WorkoutTemplate): String {
-        val transferTemplate = template.toPlanShareTemplate()
         val share = KineticTemplateShare(
-            version = if (transferTemplate.exercises.any { it.supersetGroup != null }) SUPERSET_VERSION else VERSION,
-            template = transferTemplate,
+            template = template.toPlanShareTemplate(),
             exercises = template.exercises.map { it.exercise }.distinctBy { it.id }.map { it.toPlanShareExercise() },
         )
         require(isValid(share)) { "Invalid template" }
@@ -53,15 +51,14 @@ object KineticTemplateShareCodec {
         }
         val share = runCatching {
             val element = json.parseToJsonElement(contents).jsonObject
-            if (element["version"]?.jsonPrimitive?.intOrNull !in VERSION..SUPERSET_VERSION) return TemplateShareDecodeResult.Invalid
+            if (element["version"]?.jsonPrimitive?.intOrNull !in VERSION..LEGACY_SUPERSET_VERSION) return TemplateShareDecodeResult.Invalid
             json.decodeFromString<KineticTemplateShare>(contents)
         }.getOrNull() ?: return TemplateShareDecodeResult.Invalid
         return if (isValid(share)) TemplateShareDecodeResult.Success(share) else TemplateShareDecodeResult.Invalid
     }
 
     private fun isValid(share: KineticTemplateShare): Boolean {
-        if (share.format != FORMAT || share.version !in VERSION..SUPERSET_VERSION) return false
-        if (share.version == VERSION && share.template.exercises.any { it.supersetGroup != null }) return false
+        if (share.format != FORMAT || share.version !in VERSION..LEGACY_SUPERSET_VERSION) return false
         val now = Clock.System.now()
         return KineticPlanShareValidator.isValid(
             KineticPlanShare(

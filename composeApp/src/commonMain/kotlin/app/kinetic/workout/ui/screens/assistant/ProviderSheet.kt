@@ -19,7 +19,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -55,6 +54,7 @@ import app.kinetic.workout.presentation.assistant.AssistantSettingsUiState
 import app.kinetic.workout.presentation.assistant.canFetchCatalog
 import app.kinetic.workout.presentation.assistant.canSaveProvider
 import app.kinetic.workout.presentation.assistant.routeHost
+import app.kinetic.workout.ui.components.DeleteSheet
 import app.kinetic.workout.ui.screens.settings.SettingsDivider
 import app.kinetic.workout.ui.screens.settings.settingsTextFieldColors
 import com.composables.icons.materialsymbols.MaterialSymbols
@@ -209,20 +209,16 @@ internal fun ProviderSheet(
     }
 
     if (confirmRemove && editingProvider != null) {
-        AlertDialog(
-            onDismissRequest = { confirmRemove = false },
-            title = { Text("Remove ${editingProvider.name}?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmRemove = false
-                        onRemoveProvider(editingProvider.id)
-                    },
-                ) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+        DeleteSheet(
+            title = "Remove provider?",
+            item = editingProvider.name,
+            detail = routeHost(editingProvider.baseUrl),
+            confirmLabel = "Remove",
+            onConfirm = {
+                confirmRemove = false
+                onRemoveProvider(editingProvider.id)
             },
-            dismissButton = {
-                TextButton(onClick = { confirmRemove = false }) { Text("Cancel") }
-            },
+            onDismiss = { confirmRemove = false },
         )
     }
 }
@@ -327,7 +323,10 @@ private fun ConfigureProviderContent(
 ) {
     val isEditing = editingProvider != null
     val title = editingProvider?.name ?: preset?.label ?: "Custom"
+    // A saved key is only ever sent to the URL it was entered for.
+    val keyNeededAgain = editingProvider?.hasApiKey == true && baseUrl.trim().trimEnd('/') != editingProvider.baseUrl
     val apiKeyPlaceholder = when {
+        keyNeededAgain -> "Required for the new URL"
         editingProvider?.hasApiKey == true -> "Saved — enter to replace"
         preset != null -> "API key"
         else -> "Optional"
@@ -399,7 +398,7 @@ private fun ConfigureProviderContent(
         ProviderTextField(
             value = apiKey,
             onValueChange = onApiKeyChange,
-            label = "API key",
+            label = if (keyNeededAgain) "Enter API key again" else "API key",
             placeholder = apiKeyPlaceholder,
             keyboardType = KeyboardType.Password,
             masked = true,
@@ -587,7 +586,7 @@ private fun CatalogModelRow(option: ModelOption, checked: Boolean, onToggle: () 
 }
 
 @Composable
-private fun ProviderTextField(
+internal fun ProviderTextField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,

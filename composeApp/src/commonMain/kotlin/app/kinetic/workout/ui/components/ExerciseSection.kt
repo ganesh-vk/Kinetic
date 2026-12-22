@@ -555,8 +555,6 @@ fun ExerciseSection(
     onApplyProgressionSuggestion: (() -> Unit)? = null,
     onMoveUp: (() -> Unit)? = null,
     onMoveDown: (() -> Unit)? = null,
-    onSupersetWithNext: (() -> Unit)? = null,
-    onRemoveFromSuperset: (() -> Unit)? = null,
     recordDimensions: Map<Int, Set<PersonalRecordDimension>> = emptyMap(),
     activeWorkoutPresentation: Boolean = false,
     onInvalidCompletion: (String) -> Unit = {},
@@ -864,12 +862,6 @@ fun ExerciseSection(
                     DropdownMenuItem(text = { Text("Edit exercise") }, onClick = { expanded = false; edit() })
                 }
                 DropdownMenuItem(text = { Text("Replace exercise") }, onClick = { expanded = false; onSwapExercise(exercise.order) })
-                onSupersetWithNext?.let { join ->
-                    DropdownMenuItem(text = { Text("Superset with next") }, onClick = { expanded = false; join() })
-                }
-                onRemoveFromSuperset?.let { leave ->
-                    DropdownMenuItem(text = { Text("Remove from superset") }, onClick = { expanded = false; leave() })
-                }
                 DropdownMenuItem(
                     text = { Text("Move up") },
                     enabled = onMoveUp != null,
@@ -1580,7 +1572,7 @@ private fun SetTableHeader(
 
 private const val SECONDS_PER_MINUTE = 60L
 
-private fun formatRestPillDuration(seconds: Long): String {
+internal fun formatRestPillDuration(seconds: Long): String {
     val safe = seconds.coerceAtLeast(0L)
     val minutes = safe / SECONDS_PER_MINUTE
     val remaining = safe % SECONDS_PER_MINUTE

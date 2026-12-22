@@ -10,9 +10,6 @@ import app.kinetic.workout.domain.model.progressionRule
 import app.kinetic.workout.domain.model.SetType
 import app.kinetic.workout.domain.model.TemplateSetTarget
 import app.kinetic.workout.domain.model.WorkoutTemplate
-import app.kinetic.workout.domain.model.withNormalizedSupersets
-import app.kinetic.workout.domain.model.removeFromSuperset as ungroupSuperset
-import app.kinetic.workout.domain.model.supersetWithNext as joinSuperset
 import app.kinetic.workout.domain.model.preferences.RestDurationSource
 import app.kinetic.workout.domain.usecase.ExerciseUseCases
 import app.kinetic.workout.domain.usecase.TemplateUseCases
@@ -196,21 +193,9 @@ class TemplateEditorScreenModel(
         if (index in current.indices) {
             current.removeAt(index)
             val keys = _state.value.exerciseKeys.toMutableList().apply { removeAt(index) }
-            val reordered = current.mapIndexed { i, e -> e.copy(order = i + 1) }.withNormalizedSupersets()
+            val reordered = current.mapIndexed { i, e -> e.copy(order = i + 1) }
             _state.value = _state.value.copy(exercises = reordered, exerciseKeys = keys)
         }
-    }
-
-    fun supersetWithNext(index: Int) = updateSupersets(index, ::joinSuperset)
-
-    fun removeFromSuperset(index: Int) = updateSupersets(index, ::ungroupSuperset)
-
-    private fun updateSupersets(index: Int, change: (List<Int?>, Int) -> List<Int?>) {
-        if (_state.value.isSaving) return
-        val current = _state.value.exercises
-        if (index !in current.indices) return
-        val groups = change(current.map { it.supersetGroup }, index)
-        _state.value = _state.value.copy(exercises = current.mapIndexed { i, e -> e.copy(supersetGroup = groups[i]) })
     }
 
     fun updateExerciseTargets(index: Int, sets: Int?, reps: Int?, weightKg: Double?) {
@@ -351,7 +336,7 @@ class TemplateEditorScreenModel(
             val tempKey = keys[index]
             keys[index] = keys[index - 1]
             keys[index - 1] = tempKey
-            _state.value = _state.value.copy(exercises = current.withNormalizedSupersets(), exerciseKeys = keys)
+            _state.value = _state.value.copy(exercises = current, exerciseKeys = keys)
         }
     }
 
@@ -366,7 +351,7 @@ class TemplateEditorScreenModel(
             val tempKey = keys[index]
             keys[index] = keys[index + 1]
             keys[index + 1] = tempKey
-            _state.value = _state.value.copy(exercises = current.withNormalizedSupersets(), exerciseKeys = keys)
+            _state.value = _state.value.copy(exercises = current, exerciseKeys = keys)
         }
     }
 
@@ -380,7 +365,7 @@ class TemplateEditorScreenModel(
             keyToExercise.getValue(key).copy(order = index + 1)
         }
         _state.value = _state.value.copy(
-            exercises = reordered.withNormalizedSupersets(),
+            exercises = reordered,
             exerciseKeys = newOrderKeys,
         )
     }
@@ -396,7 +381,7 @@ class TemplateEditorScreenModel(
             val keys = _state.value.exerciseKeys.toMutableList()
             val key = keys.removeAt(fromIndex)
             keys.add(boundedToIndex, key)
-            val reordered = current.mapIndexed { i, e -> e.copy(order = i + 1) }.withNormalizedSupersets()
+            val reordered = current.mapIndexed { i, e -> e.copy(order = i + 1) }
             _state.value = _state.value.copy(exercises = reordered, exerciseKeys = keys)
         }
     }
@@ -414,7 +399,6 @@ class TemplateEditorScreenModel(
                 targetReps = 10,
                 restBetweenSets = exercise.defaultRestSeconds.toLong().seconds,
                 setTargets = setTargets,
-                supersetGroup = ex.supersetGroup,
             )
             _state.value = _state.value.copy(exercises = current)
         }

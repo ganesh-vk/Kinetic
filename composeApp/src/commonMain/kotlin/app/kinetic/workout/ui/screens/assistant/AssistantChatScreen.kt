@@ -51,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -61,24 +62,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.kinetic.workout.assistant.ChatImage
-import app.kinetic.workout.assistant.ToolApproval
 import app.kinetic.workout.presentation.assistant.AssistantChatScreenModel
 import app.kinetic.workout.presentation.assistant.AssistantChatUiState
 import app.kinetic.workout.presentation.assistant.ChatActivity
 import app.kinetic.workout.presentation.assistant.ChatBubble
 import app.kinetic.workout.presentation.assistant.MAX_CHAT_IMAGES
 import app.kinetic.workout.presentation.assistant.ToolCallView
-import app.kinetic.workout.ui.components.KineticCard
 import app.kinetic.workout.ui.components.KineticTopAppBar
 import app.kinetic.workout.ui.platform.PHOTO_THUMBNAIL_EDGE
 import app.kinetic.workout.ui.platform.ResizeForKeyboard
 import app.kinetic.workout.ui.platform.rememberChatImageBitmap
 import app.kinetic.workout.ui.platform.rememberChatImagePicker
+import app.kinetic.workout.ui.screens.assistant.visual.VisualCard
+import app.kinetic.workout.ui.screens.assistant.visual.VisualHandlers
 import app.kinetic.workout.ui.screens.settings.settingsTextFieldColors
 import com.composables.icons.materialsymbols.MaterialSymbols
 import com.composables.icons.materialsymbols.outlined.Add_photo_alternate
@@ -105,6 +107,7 @@ fun AssistantChatScreen(
     onBack: () -> Unit,
     onOpenModels: () -> Unit,
     onOpenHistory: () -> Unit,
+    visualHandlers: VisualHandlers,
     modifier: Modifier = Modifier,
 ) {
     val state by screenModel.state.collectAsState()
@@ -131,13 +134,30 @@ fun AssistantChatScreen(
                 Icon(MaterialSymbols.Outlined.History, contentDescription = "History")
             }
         }
-        ChatTranscript(
-            state = state,
-            onApprove = screenModel::approve,
-            onDecline = screenModel::decline,
-            onOpenImage = { preview = it },
-            modifier = Modifier.weight(1f),
-        )
+        // The keyboard would leave little room to read what is being approved.
+        val focusManager = LocalFocusManager.current
+        LaunchedEffect(state.approval?.id) {
+            if (state.approval != null) focusManager.clearFocus()
+        }
+        // The card sits below the transcript so its buttons stay in view; the transcript gives up the height it needs.
+        Column(modifier = Modifier.weight(1f)) {
+            ChatTranscript(
+                state = state,
+                onOpenImage = { preview = it },
+                visualHandlers = visualHandlers,
+                modifier = Modifier.weight(1f),
+            )
+            state.approval?.let { pending ->
+                key(pending.id) {
+                    ApprovalCard(
+                        approval = pending.request,
+                        onApprove = { screenModel.approve(pending.id) },
+                        onDecline = { screenModel.decline(pending.id) },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
+            }
+        }
         val modelLabel = state.activeModelPillLabel
         if (modelLabel == null) {
             Button(
@@ -180,9 +200,8 @@ fun AssistantChatScreen(
 @Composable
 private fun ChatTranscript(
     state: AssistantChatUiState,
-    onApprove: () -> Unit,
-    onDecline: () -> Unit,
     onOpenImage: (ChatImage) -> Unit,
+    visualHandlers: VisualHandlers,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
@@ -190,7 +209,6 @@ private fun ChatTranscript(
     val extraItems = listOf(
         state.streamingText.isNotEmpty(),
         activity != null,
-        state.approval != null,
         state.error != null,
     ).count { it }
     val itemCount = state.messages.size + extraItems
@@ -209,7 +227,7 @@ private fun ChatTranscript(
         }
     }
     val firstScroll = remember { mutableStateOf(true) }
-    LaunchedEffect(itemCount) {
+    LaunchedEffect(itemCount, state.approval?.id) {
         if (itemCount == 0 || !following) return@LaunchedEffect
         if (firstScroll.value) {
             firstScroll.value = false
@@ -228,20 +246,26 @@ private fun ChatTranscript(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        itemsIndexed(state.messages, key = { index, _ -> "message-$index" }) { _, message ->
-            MessageBubble(message, onOpenImage = onOpenImage)
+        itemsIndexed(
+            items = state.messages,
+            key = { index, _ -> "message-$index" },
+            contentType = { _, message -> if (message.visual == null) "message" else "visual" },
+        ) { _, message ->
+            val visual = message.visual
+            if (visual == null) {
+                MessageBubble(message, onOpenImage = onOpenImage)
+            } else {
+                VisualCard(visual, canSend = !state.isRunning, handlers = visualHandlers)
+            }
         }
         if (state.streamingText.isNotEmpty()) {
             // Shares the key of the message it becomes, so finishing the run does not move the list.
-            item(key = "message-${state.messages.size}") {
-                MessageBubble(ChatBubble(fromUser = false, text = state.streamingText), onOpenImage = onOpenImage)
+            item(key = "message-${state.messages.size}", contentType = "message") {
+                MessageBubble(ChatBubble(fromUser = false, text = state.streamingText), onOpenImage = onOpenImage, streaming = true)
             }
         }
         activity?.let { current ->
             item(key = "activity") { ActivityRow(current) }
-        }
-        state.approval?.let { approval ->
-            item(key = "approval") { ApprovalCard(approval, onApprove = onApprove, onDecline = onDecline) }
         }
         state.error?.let { error ->
             item(key = "error") {
@@ -280,12 +304,12 @@ private fun ModelPicker(label: String, onClick: () -> Unit, modifier: Modifier =
 }
 
 @Composable
-private fun MessageBubble(message: ChatBubble, onOpenImage: (ChatImage) -> Unit) {
+private fun MessageBubble(message: ChatBubble, onOpenImage: (ChatImage) -> Unit, streaming: Boolean = false) {
     if (!message.fromUser) {
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (message.text.isNotEmpty()) {
                 SelectionContainer {
-                    AssistantMarkdown(text = message.text, modifier = Modifier.fillMaxWidth())
+                    AssistantMarkdown(text = message.text, modifier = Modifier.fillMaxWidth(), streaming = streaming)
                 }
             }
             if (message.tools.isNotEmpty()) ToolCalls(message.tools)
@@ -351,7 +375,9 @@ private fun ImagePreview(image: ChatImage, onDismiss: () -> Unit) {
 @Composable
 private fun ToolCalls(tools: List<ToolCallView>) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val failed = tools.any { it.failed }
+    val byLabel = tools.groupBy { it.label }
+    // A call the assistant went on to correct is not worth alarming anyone about.
+    val failed = byLabel.values.any { it.last().failed }
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -373,7 +399,7 @@ private fun ToolCalls(tools: List<ToolCallView>) {
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = tools.joinToString(" · ") { it.label },
+                    text = byLabel.entries.joinToString(" · ") { (label, calls) -> if (calls.size == 1) label else "$label ×${calls.size}" },
                     style = MaterialTheme.typography.labelLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -455,20 +481,6 @@ private fun PulsingDots() {
                 label = "dot",
             )
             Box(modifier = Modifier.size(5.dp).graphicsLayer { alpha = dotAlpha }.background(color, CircleShape))
-        }
-    }
-}
-
-@Composable
-private fun ApprovalCard(approval: ToolApproval, onApprove: () -> Unit, onDecline: () -> Unit) {
-    KineticCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
-            Text(text = approval.summary, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDecline) { Text("Decline") }
-                Spacer(modifier = Modifier.width(8.dp))
-                Button(onClick = onApprove) { Text("Approve") }
-            }
         }
     }
 }

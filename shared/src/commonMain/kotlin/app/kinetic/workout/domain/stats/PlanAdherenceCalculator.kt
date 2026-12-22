@@ -27,7 +27,6 @@ data class PlanAdherenceReport(
     val period: PlanAdherencePeriod,
     val plannedCompletions: Int,
     val skippedOccurrences: Int,
-    val rescheduledOccurrences: Int,
     val manualCompletions: Int,
     val plannedOccurrences: Int,
 ) {
@@ -42,7 +41,6 @@ data class PlanAdherenceReport(
 
     val plannedCount: Int get() = plannedCompletions
     val skippedCount: Int get() = skippedOccurrences
-    val rescheduledCount: Int get() = rescheduledOccurrences
     val manualCount: Int get() = manualCompletions
 
     companion object {
@@ -50,7 +48,6 @@ data class PlanAdherenceReport(
             period = period,
             plannedCompletions = 0,
             skippedOccurrences = 0,
-            rescheduledOccurrences = 0,
             manualCompletions = 0,
             plannedOccurrences = 0,
         )
@@ -59,10 +56,10 @@ data class PlanAdherenceReport(
 
 /**
  * Calculates adherence from occurrence events rather than inferring intent
- * from workout names or templates. A planned occurrence is counted once even
- * if a retry writes the same event more than once; rescheduling never creates
- * a second occurrence. Completed sessions are an optional compatibility
- * source for history created before adherence events existed.
+ * from workout names or templates. Every completion and skip counts once, even
+ * if a retry writes the same event more than once. Legacy reschedules count
+ * only through the completion or skip that followed. Completed sessions are an
+ * optional compatibility source for history created before adherence events existed.
  */
 object PlanAdherenceCalculator {
     fun calculate(
@@ -100,9 +97,8 @@ object PlanAdherenceCalculator {
                         planId = planId,
                         planDayIndex = 0,
                         date = date,
-                        occurrenceDate = date,
                         recordedAtEpochMillis = session.startedAt.toEpochMilliseconds(),
-                    ).copy(occurrenceId = "legacy:${session.sessionId}")
+                    )
                 }
             }
             .toList()
@@ -134,30 +130,23 @@ object PlanAdherenceCalculator {
         val skippedOccurrences = inPeriod
             .filter { it.type == PlanAdherenceEventType.SKIPPED_OCCURRENCE }
             .mapTo(hashSetOf()) { it.occurrenceKey() }
-        val rescheduledOccurrences = inPeriod
-            .filter { it.type == PlanAdherenceEventType.RESCHEDULED_OCCURRENCE }
-            .mapTo(hashSetOf()) { it.occurrenceKey() }
         val manualCompletions = inPeriod
             .filter { it.type == PlanAdherenceEventType.MANUAL_COMPLETION }
             .mapTo(hashSetOf()) { it.sessionId ?: it.id }
 
-        val plannedOccurrences = buildSet {
-            addAll(plannedCompletionOccurrences)
-            addAll(skippedOccurrences)
-            addAll(rescheduledOccurrences)
-        }
+        val plannedOccurrences = plannedCompletionOccurrences + skippedOccurrences
         return PlanAdherenceReport(
             period = period,
             plannedCompletions = plannedCompletionOccurrences.size,
             skippedOccurrences = skippedOccurrences.size,
-            rescheduledOccurrences = rescheduledOccurrences.size,
             manualCompletions = manualCompletions.size,
             plannedOccurrences = plannedOccurrences.size,
         )
     }
 
+    /** Events from when workouts had dates are identified by their slot; newer ones by their own ID. */
     private fun PlanAdherenceEvent.occurrenceKey(): String =
-        occurrenceId ?: listOf(planId, planDayIndex, occurrenceDate ?: date, type.name).joinToString(":")
+        occurrenceDate?.let { "$planId:$planDayIndex:$it" } ?: id
 
     private fun String.toLocalDateOrNull(): LocalDate? =
         runCatching { LocalDate.parse(this) }.getOrNull()

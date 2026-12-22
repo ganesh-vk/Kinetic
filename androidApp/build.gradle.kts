@@ -68,7 +68,7 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = providers.gradleProperty("kineticVersionCode").orElse("1").get().toInt()
         require(versionCode in 1..2100000000) { "kineticVersionCode must be between 1 and 2100000000" }
-        versionName = providers.gradleProperty("kineticVersionName").orElse("0.1.0").get()
+        versionName = providers.gradleProperty("kineticVersionName").orElse("0.1.1").get()
         if (betaBuild) applicationIdSuffix = ".beta"
         manifestPlaceholders["appLabel"] = if (betaBuild) "Kinetic Beta" else "Kinetic"
     }

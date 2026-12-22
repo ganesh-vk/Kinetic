@@ -45,19 +45,6 @@ class WorkoutFinishReviewTest {
         assertEquals(template.notes, result.notes)
     }
 
-    @Test fun supersetChangesAreStructuralAndSavedToTheTemplate() {
-        val squat = Exercise("squat", "Squat")
-        val two = template.copy(exercises = listOf(row, ExerciseInTemplate(squat, 1)))
-        val grouped = session.copy(exercises = listOf(
-            occurrence.copy(supersetGroup = 1),
-            ExerciseInSession(2, squat, 1, supersetGroup = 1),
-        ))
-        val result = reviewedTemplateStructure(grouped, two, emptyMap())
-        assertFalse(two.hasSameStructure(result))
-        assertEquals(listOf(1, 1), result.exercises.map { it.supersetGroup })
-        assertTrue(result.hasSameStructure(reviewedTemplateStructure(grouped, result, emptyMap())))
-    }
-
     @Test fun reorderingRemovalAndSwappingAreStructuralButNeverCopyWorkoutNotes() {
         val squat = Exercise("squat", "Squat")
         val two = template.copy(exercises = listOf(row, ExerciseInTemplate(squat, 1, notes = "Squat cue")))

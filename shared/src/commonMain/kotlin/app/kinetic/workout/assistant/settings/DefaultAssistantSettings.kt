@@ -73,7 +73,8 @@ internal class DefaultAssistantSettings(
                 preset = preset,
                 name = displayName,
                 baseUrl = url,
-                apiKey = apiKey?.trim() ?: existing?.apiKey.orEmpty(),
+                // A saved key only ever goes to the address it was entered for; a new address needs it typed again.
+                apiKey = apiKey?.trim() ?: existing?.takeIf { it.baseUrl == url }?.apiKey.orEmpty(),
                 models = cleanedModels,
             )
             saved = provider

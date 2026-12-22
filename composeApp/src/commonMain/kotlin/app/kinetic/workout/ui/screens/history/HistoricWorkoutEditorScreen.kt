@@ -22,8 +22,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import app.kinetic.workout.domain.model.Exercise
 import app.kinetic.workout.domain.model.SetType
-import app.kinetic.workout.domain.model.SupersetPosition
-import app.kinetic.workout.domain.model.supersetPosition
 import app.kinetic.workout.domain.model.preferences.WeightUnit
 import app.kinetic.workout.presentation.history.HistoricWorkoutEditorScreenModel
 import app.kinetic.workout.presentation.history.HistoricWorkoutUiState
@@ -34,6 +32,8 @@ import com.composables.icons.materialsymbols.outlined.Close
 import com.composables.icons.materialsymbols.outlined.Drag_indicator
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import app.kinetic.workout.ui.components.DeleteSheet
+import app.kinetic.workout.ui.screens.home.formatDate as formatHistoryDate
 
 @Composable
 fun HistoricWorkoutEditorScreen(
@@ -195,26 +195,15 @@ private fun HistoricWorkoutContent(
     }
 
     if (showDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Delete workout?") },
-            text = { Text("This workout will be permanently deleted.") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showDeleteDialog = false
-                        screenModel.deleteSession()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) {
-                    Text("Delete")
-                }
+        DeleteSheet(
+            title = "Delete workout?",
+            item = session.name,
+            detail = formatHistoryDate(session.startedAt),
+            onConfirm = {
+                showDeleteDialog = false
+                screenModel.deleteSession()
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) {
-                    Text("Cancel")
-                }
-            }
+            onDismiss = { showDeleteDialog = false },
         )
     }
 
@@ -463,55 +452,46 @@ private fun HistoricWorkoutContent(
                         unitOverride = exerciseInSession.exercise.weightUnitOverride,
                     )
                 }
-                val supersetIndex = session.exercises.indexOfFirst { it.sessionExerciseId == exerciseInSession.sessionExerciseId }
-                val supersetPos = supersetPosition(session.exercises.map { it.supersetGroup }, supersetIndex)
-                val showSectionDivider = supersetIndex in 0 until session.exercises.lastIndex &&
-                    supersetPos != SupersetPosition.FIRST &&
-                    supersetPos != SupersetPosition.MIDDLE
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    SupersetFrame(supersetPos, itemSpacing = 16.dp) {
-                        Box(modifier = Modifier.padding(start = if (supersetPos != null) 12.dp else 0.dp)) {
-                            ExerciseSection(
-                                exerciseUi = exerciseUi,
-                                onLogSet = { _, _, _, _, _ -> },
-                                onSwapExercise = { exerciseOrder ->
-                                    showSwapPickerForOrder = exerciseOrder
-                                },
-                                onAddExercise = {
-                                    showAddPicker = true
-                                },
-                                onUpdateNotes = { notes ->
-                                    screenModel.updateExerciseNotes(exerciseInSession.order, notes)
-                                },
-                                onWeightUnitSelected = { unit ->
-                                    screenModel.updateExerciseWeightUnit(exerciseInSession.exercise.id, unit)
-                                },
-                                onClearWeightUnitOverride = {
-                                    screenModel.updateExerciseWeightUnit(exerciseInSession.exercise.id, null)
-                                },
-                                unitSystem = state.weightUnit,
-                                advancedTrackingMode = state.advancedTrackingMode,
-                                onExerciseClick = {
-                                    onNavigateToExerciseStats(exerciseInSession.exercise.id)
-                                },
-                                onLongPress = onNavigateToExerciseReorder,
-                                onEditExerciseClick = { editingExercise = exerciseInSession.exercise },
-                                onSetsChanged = { order, sets ->
-                                    screenModel.updateSets(
-                                        order,
-                                        sets,
-                                        exerciseInSession.exercise.weightUnitOverride ?: weightUnit,
-                                    )
-                                },
-                                recordDimensions = recordsByExercise[exerciseInSession.order].orEmpty(),
-                                onDeleteExercise = { order ->
-                                    screenModel.deleteExercise(order)
-                                },
-                                activeWorkoutPresentation = true,
+                    ExerciseSection(
+                        exerciseUi = exerciseUi,
+                        onLogSet = { _, _, _, _, _ -> },
+                        onSwapExercise = { exerciseOrder ->
+                            showSwapPickerForOrder = exerciseOrder
+                        },
+                        onAddExercise = {
+                            showAddPicker = true
+                        },
+                        onUpdateNotes = { notes ->
+                            screenModel.updateExerciseNotes(exerciseInSession.order, notes)
+                        },
+                        onWeightUnitSelected = { unit ->
+                            screenModel.updateExerciseWeightUnit(exerciseInSession.exercise.id, unit)
+                        },
+                        onClearWeightUnitOverride = {
+                            screenModel.updateExerciseWeightUnit(exerciseInSession.exercise.id, null)
+                        },
+                        unitSystem = state.weightUnit,
+                        advancedTrackingMode = state.advancedTrackingMode,
+                        onExerciseClick = {
+                            onNavigateToExerciseStats(exerciseInSession.exercise.id)
+                        },
+                        onLongPress = onNavigateToExerciseReorder,
+                        onEditExerciseClick = { editingExercise = exerciseInSession.exercise },
+                        onSetsChanged = { order, sets ->
+                            screenModel.updateSets(
+                                order,
+                                sets,
+                                exerciseInSession.exercise.weightUnitOverride ?: weightUnit,
                             )
-                        }
-                    }
-                    if (showSectionDivider) {
+                        },
+                        recordDimensions = recordsByExercise[exerciseInSession.order].orEmpty(),
+                        onDeleteExercise = { order ->
+                            screenModel.deleteExercise(order)
+                        },
+                        activeWorkoutPresentation = true,
+                    )
+                    if (exerciseInSession.sessionExerciseId != session.exercises.last().sessionExerciseId) {
                         Spacer(modifier = Modifier.height(16.dp))
                         HorizontalDivider(
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f),

@@ -9,7 +9,7 @@ private const val MAX_PLAN_DAYS = 7
 private const val MIN_DAY_NUMBER = 1
 
 /**
- * A single day slot within a workout plan.
+ * A single workout slot within a workout plan.
  */
 data class WorkoutPlanDay(
     val dayNumber: Int,
@@ -18,7 +18,7 @@ data class WorkoutPlanDay(
 )
 
 /**
- * An ordered list of workout days, max 7.
+ * An ordered list of workouts, max 7.
  */
 data class WorkoutPlan(
     val id: String,
@@ -46,10 +46,10 @@ data class WorkoutPlan(
     }
     init {
         require(days.size <= MAX_PLAN_DAYS) {
-            "WorkoutPlan can have at most $MAX_PLAN_DAYS days, got ${days.size}"
+            "WorkoutPlan can have at most $MAX_PLAN_DAYS workouts, got ${days.size}"
         }
         require(days.map { it.dayNumber } == days.indices.map { it + MIN_DAY_NUMBER }) {
-            "Day numbers must be contiguous and start at $MIN_DAY_NUMBER"
+            "Workout numbers must be contiguous and start at $MIN_DAY_NUMBER"
         }
     }
     init {

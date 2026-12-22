@@ -9,9 +9,8 @@ data class CurrentExercise(val name: String, val setNumber: Int, val setCount: I
 }
 
 /**
- * The last-logged exercise while it has sets left; otherwise the next superset member, then later
- * exercises, then earlier skipped ones. Before any set is logged, the first exercise with sets left.
- * Null when every exercise is done.
+ * The last-logged exercise while it has sets left; otherwise later exercises, then earlier skipped
+ * ones. Before any set is logged, the first exercise with sets left. Null when every exercise is done.
  */
 fun currentExercise(session: WorkoutSession, lastLoggedSessionExerciseId: Long?): CurrentExercise? {
     val exercises = session.exercises.sortedBy { it.order }
@@ -19,15 +18,7 @@ fun currentExercise(session: WorkoutSession, lastLoggedSessionExerciseId: Long?)
     val candidates = if (lastIndex < 0) {
         exercises
     } else {
-        val last = exercises[lastIndex]
-        val group = last.supersetGroup?.let { id -> exercises.filter { it.supersetGroup == id } }.orEmpty()
-        val head = if (group.size > 1) {
-            val position = group.indexOf(last)
-            group.drop(position + 1) + group.take(position + 1)
-        } else {
-            listOf(last)
-        }
-        (head + exercises.drop(lastIndex + 1) + exercises.take(lastIndex)).distinct()
+        exercises.drop(lastIndex) + exercises.take(lastIndex)
     }
     return candidates.firstNotNullOfOrNull { exercise ->
         exercise.nextSet()?.let { (number, count) -> CurrentExercise(exercise.exercise.name, number, count) }

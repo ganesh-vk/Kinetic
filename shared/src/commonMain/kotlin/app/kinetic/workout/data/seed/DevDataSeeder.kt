@@ -132,7 +132,7 @@ class DevDataSeeder(
 
             val session1Time = weekStart.minus(1.days)
             createAndCompleteSession(
-                name = "Push Day",
+                name = "Push",
                 startedAt = session1Time,
                 exercises = listOf(
                     ExerciseInSession(
@@ -177,7 +177,7 @@ class DevDataSeeder(
 
             val session2Time = weekStart.minus(3.days)
             createAndCompleteSession(
-                name = "Pull Day",
+                name = "Pull",
                 startedAt = session2Time,
                 exercises = listOf(
                     ExerciseInSession(
@@ -221,7 +221,7 @@ class DevDataSeeder(
 
             val session3Time = weekStart.minus(5.days)
             createAndCompleteSession(
-                name = "Leg Day",
+                name = "Legs",
                 startedAt = session3Time,
                 exercises = listOf(
                     ExerciseInSession(

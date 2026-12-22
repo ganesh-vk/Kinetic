@@ -11,12 +11,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -29,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.kinetic.workout.assistant.ConversationSummary
 import app.kinetic.workout.presentation.assistant.AssistantChatScreenModel
+import app.kinetic.workout.ui.components.DeleteSheet
 import app.kinetic.workout.ui.components.KineticTopAppBar
 import app.kinetic.workout.ui.screens.home.formatDate
 import com.composables.icons.materialsymbols.MaterialSymbols
@@ -71,38 +70,27 @@ fun AssistantHistoryScreen(
     }
 
     chatToDelete?.let { summary ->
-        AlertDialog(
-            onDismissRequest = { chatToDelete = null },
-            title = { Text("Delete chat?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        screenModel.delete(summary.id)
-                        chatToDelete = null
-                    },
-                ) { Text("Delete") }
+        DeleteSheet(
+            title = "Delete chat?",
+            item = summary.title,
+            detail = formatUpdatedAt(summary.updatedAt),
+            onConfirm = {
+                screenModel.delete(summary.id)
+                chatToDelete = null
             },
-            dismissButton = {
-                TextButton(onClick = { chatToDelete = null }) { Text("Cancel") }
-            },
+            onDismiss = { chatToDelete = null },
         )
     }
 
     if (confirmDeleteAll) {
-        AlertDialog(
-            onDismissRequest = { confirmDeleteAll = false },
-            title = { Text("Delete all chats?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        screenModel.deleteAll()
-                        confirmDeleteAll = false
-                    },
-                ) { Text("Delete all") }
+        DeleteSheet(
+            title = "Delete all chats?",
+            confirmLabel = "Delete all",
+            onConfirm = {
+                screenModel.deleteAll()
+                confirmDeleteAll = false
             },
-            dismissButton = {
-                TextButton(onClick = { confirmDeleteAll = false }) { Text("Cancel") }
-            },
+            onDismiss = { confirmDeleteAll = false },
         )
     }
 }

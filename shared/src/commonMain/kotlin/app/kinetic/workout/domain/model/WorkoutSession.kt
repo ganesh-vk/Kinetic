@@ -22,8 +22,6 @@ data class ExerciseInSession(
     val sets: List<RecordedSet> = emptyList(),
     /** Planned rows are template intent, not logged sets. */
     val plannedSetTargets: List<TemplateSetTarget> = emptyList(),
-    /** Consecutive exercises sharing a value form a superset; null is ungrouped. */
-    val supersetGroup: Int? = null,
 )
 
 /**

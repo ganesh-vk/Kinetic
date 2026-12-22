@@ -2,9 +2,7 @@ package app.kinetic.workout.application
 
 import app.kinetic.workout.application.PlannedWorkout
 import app.kinetic.workout.domain.model.preferences.PlanAdherenceEvent
-import app.kinetic.workout.domain.model.preferences.originalOccurrenceDate
 import app.kinetic.workout.domain.model.preferences.withPlanAdherenceEvent
-import kotlinx.datetime.LocalDate
 import app.kinetic.workout.core.result.AppResult
 import app.kinetic.workout.application.WorkoutProgressionCoordinator
 import app.kinetic.workout.domain.model.WorkoutSession
@@ -38,17 +36,11 @@ class WorkoutCompletionWorkflow(
         return userUseCases.updatePreferences(
             { preferences ->
                 val event = plannedWorkout?.let { planned ->
-                    val scheduledDate = planned.scheduledDate ?: completedDate
                     PlanAdherenceEvent.plannedCompletion(
                         sessionId = completedSession.sessionId,
                         planId = planned.planId,
                         planDayIndex = planned.dayIndex,
                         date = completedDate,
-                        occurrenceDate = preferences.workout.originalOccurrenceDate(
-                            planId = planned.planId,
-                            planDayIndex = planned.dayIndex,
-                            scheduledDate = scheduledDate,
-                        ),
                         recordedAtEpochMillis = completedAt.toEpochMilliseconds(),
                     )
                 } ?: PlanAdherenceEvent.manualCompletion(
@@ -76,7 +68,6 @@ class WorkoutCompletionWorkflow(
         pendingPlanDayIndex = null,
         pendingPlanId = null,
         upNextPlanDayIndices = upNextPlanDayIndices - plannedWorkout.planId,
-        upNextDates = upNextDates - plannedWorkout.planId,
     )
 
     private suspend fun loadPendingWorkout(sessionId: String): PlannedWorkout? {
@@ -86,12 +77,7 @@ class WorkoutCompletionWorkflow(
                 val planId = preferences.pendingPlanId
                 val dayIndex = preferences.pendingPlanDayIndex
                 if (preferences.pendingSessionId == sessionId && planId != null && dayIndex != null) {
-                    PlannedWorkout(
-                        planId = planId,
-                        dayIndex = dayIndex,
-                        scheduledDate = preferences.upNextDates[planId]
-                            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
-                    )
+                    PlannedWorkout(planId = planId, dayIndex = dayIndex)
                 } else {
                     null
                 }

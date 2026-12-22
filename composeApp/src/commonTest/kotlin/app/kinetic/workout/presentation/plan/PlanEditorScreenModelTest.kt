@@ -2,14 +2,20 @@ package app.kinetic.workout.presentation.plan
 
 import app.kinetic.workout.core.result.AppResult
 import app.kinetic.workout.core.result.DomainError
+import app.kinetic.workout.domain.model.ExperienceLevel
+import app.kinetic.workout.domain.model.User
 import app.kinetic.workout.domain.model.WorkoutPlan
 import app.kinetic.workout.domain.model.WorkoutPlanDay
 import app.kinetic.workout.domain.model.WorkoutTemplate
 import app.kinetic.workout.domain.model.DEFAULT_PLAN_DURATION_WEEKS
+import app.kinetic.workout.domain.model.preferences.KineticPreferences
+import app.kinetic.workout.domain.model.preferences.WorkoutPreferences
+import app.kinetic.workout.domain.repository.UserRepository
 import app.kinetic.workout.domain.repository.WorkoutPlanRepository
 import app.kinetic.workout.domain.repository.WorkoutTemplateRepository
 import app.kinetic.workout.domain.usecase.PlanUseCases
 import app.kinetic.workout.domain.usecase.TemplateUseCases
+import app.kinetic.workout.domain.usecase.UserUseCases
 import app.kinetic.workout.domain.usecase.plan.CreatePlanUseCase
 import app.kinetic.workout.domain.usecase.plan.DeletePlanUseCase
 import app.kinetic.workout.domain.usecase.plan.GetAllPlansUseCase
@@ -24,6 +30,10 @@ import app.kinetic.workout.domain.usecase.template.DeleteTemplateUseCase
 import app.kinetic.workout.domain.usecase.template.GetAllTemplatesUseCase
 import app.kinetic.workout.domain.usecase.template.GetTemplateByIdUseCase
 import app.kinetic.workout.domain.usecase.template.UpdateTemplateUseCase
+import app.kinetic.workout.domain.usecase.user.GetUserUseCase
+import app.kinetic.workout.domain.usecase.user.ObserveUserUseCase
+import app.kinetic.workout.domain.usecase.user.SaveUserUseCase
+import app.kinetic.workout.domain.usecase.user.UpdatePreferencesUseCase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -83,6 +93,28 @@ class PlanEditorScreenModelTest {
 
         assertEquals(listOf(1, 2), screenModel.state.value.days.map { it.dayNumber })
         assertEquals(listOf(push, legs), screenModel.state.value.days.map { it.template })
+    }
+
+    @Test
+    fun `saving moves progress with reordered and removed workouts`() = runTest {
+        val plan = planWithDays(WorkoutPlanDay(1, "Push"), WorkoutPlanDay(2, "Pull"), WorkoutPlanDay(3, "Legs"))
+        val users = FakeUserRepository(
+            WorkoutPreferences(lastCompletedPlanId = plan.id, lastCompletedPlanDayIndex = 0, upNextPlanDayIndices = mapOf(plan.id to 1)),
+        )
+        val screenModel = editor(FakePlanRepository(plan), users = users)
+        screenModel.loadPlan(plan.id)
+        advanceUntilIdle()
+
+        screenModel.reorderDays(0, 2)
+        screenModel.savePlan()
+        advanceUntilIdle()
+        assertEquals(2 to mapOf(plan.id to 0), users.workout.lastCompletedPlanDayIndex to users.workout.upNextPlanDayIndices)
+
+        // Pull, Legs, Push: without Pull, Legs is up next.
+        screenModel.removeDay(1)
+        screenModel.savePlan()
+        advanceUntilIdle()
+        assertEquals(1 to mapOf(plan.id to 0), users.workout.lastCompletedPlanDayIndex to users.workout.upNextPlanDayIndices)
     }
 
     @Test
@@ -235,7 +267,7 @@ class PlanEditorScreenModelTest {
         advanceUntilIdle()
 
         assertFalse(screenModel.state.value.isSaving)
-        assertEquals("Invalid workout days: duplicate day", screenModel.state.value.error)
+        assertEquals("Invalid routine: duplicate day", screenModel.state.value.error)
     }
 
     @Test
@@ -613,6 +645,7 @@ class PlanEditorScreenModelTest {
         repository: WorkoutPlanRepository,
         templates: List<WorkoutTemplate> = emptyList(),
         transfer: PlanTransferRepository? = null,
+        users: UserRepository? = null,
     ) = PlanEditorScreenModel(
         planUseCases = planUseCases(repository),
         templateUseCases = templateUseCases(FakeTemplateRepository(templates)),
@@ -623,6 +656,9 @@ class PlanEditorScreenModelTest {
                 import = ImportPlanUseCase(it),
             )
         },
+        userUseCases = users?.let {
+            UserUseCases(GetUserUseCase(it), ObserveUserUseCase(it), SaveUserUseCase(it), UpdatePreferencesUseCase(it))
+        },
     )
 
     private fun templateUseCases(repository: WorkoutTemplateRepository) = TemplateUseCases(
@@ -632,6 +668,27 @@ class PlanEditorScreenModelTest {
         update = UpdateTemplateUseCase(repository),
         delete = DeleteTemplateUseCase(repository),
     )
+}
+
+private class FakeUserRepository(workout: WorkoutPreferences) : UserRepository {
+    private val now = Instant.parse("2026-08-01T00:00:00Z")
+    private var user = User(
+        id = "user", username = null, displayName = "Sam", firstName = null, lastName = null, bio = null, profilePhotoUrl = null,
+        birthDate = null, gender = null, experienceLevel = ExperienceLevel.INTERMEDIATE, bodyWeight = null, height = null,
+        preferences = KineticPreferences(workout = workout), createdAt = now, updatedAt = now, version = 1,
+    )
+    val workout: WorkoutPreferences get() = user.preferences.workout
+
+    override fun observeUser(): Flow<User?> = flowOf(user)
+
+    override suspend fun getUser(): AppResult<User> = AppResult.Success(user)
+
+    override suspend fun saveUser(user: User): AppResult<User> = AppResult.Success(user)
+
+    override suspend fun updatePreferences(preferences: KineticPreferences): AppResult<User> {
+        user = user.copy(preferences = preferences)
+        return AppResult.Success(user)
+    }
 }
 
 private class FakePlanRepository(

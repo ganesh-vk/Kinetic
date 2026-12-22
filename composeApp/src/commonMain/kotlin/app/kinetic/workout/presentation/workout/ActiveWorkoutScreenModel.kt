@@ -27,10 +27,6 @@ import app.kinetic.workout.domain.model.deloadLoadKg
 import app.kinetic.workout.domain.model.deloadSessionIds
 import app.kinetic.workout.domain.model.recommendProgression
 import app.kinetic.workout.domain.model.WorkoutSession
-import app.kinetic.workout.domain.model.startsRestAfterSet
-import app.kinetic.workout.domain.model.withNormalizedSupersets
-import app.kinetic.workout.domain.model.removeFromSuperset as ungroupSuperset
-import app.kinetic.workout.domain.model.supersetWithNext as joinSuperset
 import app.kinetic.workout.domain.model.preferences.AdvancedTrackingMode
 import app.kinetic.workout.domain.model.preferences.WeightUnit
 import app.kinetic.workout.domain.model.preferences.OneRepMaxFormula
@@ -854,9 +850,6 @@ class ActiveWorkoutScreenModel(
     }
 
     private fun startAutomaticClock(session: WorkoutSession, exerciseOrder: Int) {
-        // Within a superset the next exercise follows immediately; rest starts after the group's last exercise.
-        val index = session.exercises.indexOfFirst { it.order == exerciseOrder }
-        if (index >= 0 && !startsRestAfterSet(session.exercises.map { it.supersetGroup }, index)) return
         if (_uiState.value.autoStartStopwatch) {
             startStopwatch()
         } else {
@@ -981,28 +974,6 @@ class ActiveWorkoutScreenModel(
                     onSaved()
                 }
                 is AppResult.Error -> onFailure()
-            }
-        }
-    }
-
-    fun supersetWithNext(occurrenceId: Long) = updateSupersets(occurrenceId, ::joinSuperset)
-
-    fun removeFromSuperset(occurrenceId: Long) = updateSupersets(occurrenceId, ::ungroupSuperset)
-
-    private fun updateSupersets(occurrenceId: Long, change: (List<Int?>, Int) -> List<Int?>) {
-        val state = _uiState.value
-        val session = state.session ?: return
-        val index = session.exercises.indexOfFirst { it.sessionExerciseId == occurrenceId }
-        if (state.isBusy || state.isCompleting || index < 0) return
-        val groups = change(session.exercises.map { it.supersetGroup }, index)
-        val updates = session.exercises.mapIndexed { position, exercise -> exercise.sessionExerciseId to groups[position] }.toMap()
-        scope.launch {
-            when (val result = sessionRepository.updateSupersetGroups(session.sessionId, updates)) {
-                is AppResult.Success -> {
-                    if (_uiState.value.session?.sessionId != session.sessionId) return@launch
-                    _uiState.value = _uiState.value.copy(session = result.data)
-                }
-                is AppResult.Error -> _uiState.value = _uiState.value.copy(message = "Could not update superset. Try again.")
             }
         }
     }
@@ -1700,7 +1671,7 @@ class ActiveWorkoutScreenModel(
         if (!isExactExerciseOrderPermutation(originalIds, reorderedIds)) return
 
         val optimistic = session.copy(
-            exercises = reordered.mapIndexed { index, exercise -> exercise.copy(order = index) }.withNormalizedSupersets(),
+            exercises = reordered.mapIndexed { index, exercise -> exercise.copy(order = index) },
         )
         handleActiveSessionUpdate(optimistic)
         _uiState.value = _uiState.value.copy(
@@ -1724,8 +1695,7 @@ class ActiveWorkoutScreenModel(
                         val currentById = current.exercises.associateBy { it.sessionExerciseId }
                         current.copy(
                             exercises = session.exercises.map { original ->
-                                currentById[original.sessionExerciseId]
-                                    ?.copy(order = original.order, supersetGroup = original.supersetGroup) ?: original
+                                currentById[original.sessionExerciseId]?.copy(order = original.order) ?: original
                             },
                         )
                     }

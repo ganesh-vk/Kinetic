@@ -20,6 +20,7 @@ import app.kinetic.workout.domain.model.*
 import app.kinetic.workout.domain.model.preferences.WeightUnit
 import app.kinetic.workout.presentation.workout.*
 import app.kinetic.workout.ui.components.*
+import app.kinetic.workout.ui.components.DeleteSheet
 import app.kinetic.workout.ui.platform.rememberWorkoutReminderPermissionRequester
 import com.composables.icons.materialsymbols.MaterialSymbols
 import com.composables.icons.materialsymbols.outlined.Timer
@@ -115,7 +116,6 @@ private fun ActiveWorkoutContent(
         }
     }
     val exercises = session.exercises
-    val supersetGroups = remember(exercises) { exercises.map { it.supersetGroup } }
     val restSecondsByOrder = remember(exercises, state.restDurationSource) {
         exercises.associate { occurrence ->
             val templateRest = occurrence.restBetweenSets?.inWholeSeconds?.toInt()?.takeIf { it > 0 }
@@ -246,135 +246,115 @@ private fun ActiveWorkoutContent(
                             unitOverride = exerciseInSession.exercise.weightUnitOverride,
                         )
                     }
-                    val supersetPosition = supersetPosition(supersetGroups, index)
-                    val showSectionDivider = index < exercises.lastIndex &&
-                        supersetPosition != SupersetPosition.FIRST &&
-                        supersetPosition != SupersetPosition.MIDDLE
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        SupersetFrame(supersetPosition, itemSpacing = 16.dp) {
-                            Box(modifier = Modifier.padding(start = if (supersetPosition != null) 12.dp else 0.dp)) {
-                                ExerciseSection(
-                                    exerciseUi = exerciseUi,
-                                    onInvalidCompletion = { message ->
-                                        scope.launch {
-                                            setFeedback.currentSnackbarData?.dismiss()
-                                            setFeedback.showSnackbar(message)
-                                        }
-                                    },
-                                    onLogSet = { _, _, _, _, _ -> },
-                                    onLogSetAtOrder = { exerciseOrder, setOrder, reps, weightKg, setType, rpe, onResult ->
-                                        screenModel.logSet(exerciseOrder, setOrder, reps, weightKg, setType, rpe, onResult)
-                                    },
-                                    onLogDurationAtOrder = { exerciseOrder, setOrder, durationSeconds, setType, onResult ->
-                                        screenModel.logSet(
-                                            exerciseOrder = exerciseOrder,
-                                            setOrder = setOrder,
-                                            reps = 1,
-                                            weightKg = null,
-                                            setType = setType,
-                                            rpe = null,
-                                            onResult = onResult,
-                                            duration = durationSeconds.seconds,
-                                        )
-                                    },
-                                    onEditLoggedSet = { exerciseOrder, setOrder, edited ->
-                                        screenModel.editLoggedSet(exerciseOrder, setOrder, edited, debounce = false)
-                                    },
-                                    onEditLoggedSetDebounced = { exerciseOrder, setOrder, edited ->
-                                        screenModel.editLoggedSet(exerciseOrder, setOrder, edited, debounce = true)
-                                    },
-                                    onRemoveLoggedSet = { exerciseOrder, setOrder, onResult ->
-                                        screenModel.deleteSet(exerciseOrder, setOrder, onResult)
-                                    },
-                                    onUncheckLoggedSet = { exerciseOrder, setOrder, onResult ->
-                                        screenModel.uncheckSet(exerciseOrder, setOrder, onResult)
-                                    },
-                                    onDiscardSetDraft = screenModel::discardSetDraft,
-                                    retainedInputs = screenModel.retainedSetInputs(exerciseInSession.sessionExerciseId, exerciseInSession.exercise.id),
-                                    onRetainInputs = screenModel::retainSetInputs,
-                                    onSetsChanged = { order, inputs ->
-                                        screenModel.retainSetInputs(order, inputs)
-                                        screenModel.retainWarmupDrafts(order, inputs.mapNotNull { it.setOrder }.toSet())
-                                    },
-                                    onDeleteExercise = { removeOccurrenceId = exerciseInSession.sessionExerciseId },
-                                    onSwapExercise = { exerciseOrder ->
-                                        showSwapPickerForOrder = exerciseOrder
-                                    },
-                                    onAddExercise = {
-                                        showAddPicker = true
-                                    },
-                                    onUpdateNotes = { notes ->
-                                        screenModel.updateExerciseNotesById(exerciseInSession.sessionExerciseId, notes, debounce = true)
-                                    },
-                                    onFlushNotes = {
-                                        screenModel.flushExerciseNotes(exerciseInSession.sessionExerciseId)
-                                    },
-                                    notesDraft = screenModel.notesDraftFor(exerciseInSession.sessionExerciseId),
-                                    notesEditable = !state.isCompleting,
-                                    onOpenRestTimer = {
-                                        closeKeyboard()
-                                        restEdit = RestEdit(exerciseInSession.sessionExerciseId)
-                                    },
-                                    restSeconds = restSecondsByOrder[exerciseInSession.order] ?: 0,
-                                    onWeightUnitSelected = { unit ->
-                                        screenModel.updateExerciseWeightUnit(exerciseInSession.exercise.id, unit)
-                                    },
-                                    onClearWeightUnitOverride = {
-                                        screenModel.updateExerciseWeightUnit(exerciseInSession.exercise.id, null)
-                                    },
-                                    unitSystem = state.weightUnit,
-                                    advancedTrackingMode = state.advancedTrackingMode,
-                                    plateMathEnabled = state.plateMathEnabled,
-                                    barWeightKg = state.defaultBarWeightKg,
-                                    plateDenominations = state.defaultPlateDenominations,
-                                    onExerciseClick = {
-                                        onNavigateToExerciseStats(exerciseInSession.exercise.id)
-                                    },
-                                    onLongPress = onNavigateToExerciseReorder,
-                                    onEditExerciseClick = { editingExercise = exerciseInSession.exercise },
-                                    warmupPlan = state.warmupPlans[exerciseInSession.order],
-                                    onOpenWarmupCalculator = if (state.warmupSetSuggestions) {
-                                        { nextSetOrder ->
-                                            warmupFirstSetOrder = nextSetOrder
-                                            showWarmupForOrder = exerciseInSession.order
-                                        }
-                                    } else {
-                                        null
-                                    },
-                                    onMoveUp = if (index > 0) {
-                                        {
-                                            screenModel.moveExerciseUp(exerciseInSession.order)
-                                        }
-                                    } else {
-                                        null
-                                    },
-                                    onMoveDown = if (index < exercises.lastIndex) {
-                                        {
-                                            screenModel.moveExerciseDown(exerciseInSession.order)
-                                        }
-                                    } else {
-                                        null
-                                    },
-                                    onSupersetWithNext = if (index < exercises.lastIndex &&
-                                        supersetPosition != SupersetPosition.FIRST && supersetPosition != SupersetPosition.MIDDLE
-                                    ) {
-                                        { screenModel.supersetWithNext(exerciseInSession.sessionExerciseId) }
-                                    } else {
-                                        null
-                                    },
-                                    onRemoveFromSuperset = if (supersetPosition != null) {
-                                        { screenModel.removeFromSuperset(exerciseInSession.sessionExerciseId) }
-                                    } else {
-                                        null
-                                    },
-                                    recordDimensions = recordsByExercise[exerciseInSession.order].orEmpty(),
-                                    activeWorkoutPresentation = true,
-                                    retainedStructure = screenModel.retainedSetStructure(exerciseInSession.sessionExerciseId),
-                                    onStructureChanged = { screenModel.retainSetStructure(exerciseInSession.sessionExerciseId, it) },
+                        ExerciseSection(
+                            exerciseUi = exerciseUi,
+                            onInvalidCompletion = { message ->
+                                scope.launch {
+                                    setFeedback.currentSnackbarData?.dismiss()
+                                    setFeedback.showSnackbar(message)
+                                }
+                            },
+                            onLogSet = { _, _, _, _, _ -> },
+                            onLogSetAtOrder = { exerciseOrder, setOrder, reps, weightKg, setType, rpe, onResult ->
+                                screenModel.logSet(exerciseOrder, setOrder, reps, weightKg, setType, rpe, onResult)
+                            },
+                            onLogDurationAtOrder = { exerciseOrder, setOrder, durationSeconds, setType, onResult ->
+                                screenModel.logSet(
+                                    exerciseOrder = exerciseOrder,
+                                    setOrder = setOrder,
+                                    reps = 1,
+                                    weightKg = null,
+                                    setType = setType,
+                                    rpe = null,
+                                    onResult = onResult,
+                                    duration = durationSeconds.seconds,
                                 )
-                            }
-                        }
-                        if (showSectionDivider) {
+                            },
+                            onEditLoggedSet = { exerciseOrder, setOrder, edited ->
+                                screenModel.editLoggedSet(exerciseOrder, setOrder, edited, debounce = false)
+                            },
+                            onEditLoggedSetDebounced = { exerciseOrder, setOrder, edited ->
+                                screenModel.editLoggedSet(exerciseOrder, setOrder, edited, debounce = true)
+                            },
+                            onRemoveLoggedSet = { exerciseOrder, setOrder, onResult ->
+                                screenModel.deleteSet(exerciseOrder, setOrder, onResult)
+                            },
+                            onUncheckLoggedSet = { exerciseOrder, setOrder, onResult ->
+                                screenModel.uncheckSet(exerciseOrder, setOrder, onResult)
+                            },
+                            onDiscardSetDraft = screenModel::discardSetDraft,
+                            retainedInputs = screenModel.retainedSetInputs(exerciseInSession.sessionExerciseId, exerciseInSession.exercise.id),
+                            onRetainInputs = screenModel::retainSetInputs,
+                            onSetsChanged = { order, inputs ->
+                                screenModel.retainSetInputs(order, inputs)
+                                screenModel.retainWarmupDrafts(order, inputs.mapNotNull { it.setOrder }.toSet())
+                            },
+                            onDeleteExercise = { removeOccurrenceId = exerciseInSession.sessionExerciseId },
+                            onSwapExercise = { exerciseOrder ->
+                                showSwapPickerForOrder = exerciseOrder
+                            },
+                            onAddExercise = {
+                                showAddPicker = true
+                            },
+                            onUpdateNotes = { notes ->
+                                screenModel.updateExerciseNotesById(exerciseInSession.sessionExerciseId, notes, debounce = true)
+                            },
+                            onFlushNotes = {
+                                screenModel.flushExerciseNotes(exerciseInSession.sessionExerciseId)
+                            },
+                            notesDraft = screenModel.notesDraftFor(exerciseInSession.sessionExerciseId),
+                            notesEditable = !state.isCompleting,
+                            onOpenRestTimer = {
+                                closeKeyboard()
+                                restEdit = RestEdit(exerciseInSession.sessionExerciseId)
+                            },
+                            restSeconds = restSecondsByOrder[exerciseInSession.order] ?: 0,
+                            onWeightUnitSelected = { unit ->
+                                screenModel.updateExerciseWeightUnit(exerciseInSession.exercise.id, unit)
+                            },
+                            onClearWeightUnitOverride = {
+                                screenModel.updateExerciseWeightUnit(exerciseInSession.exercise.id, null)
+                            },
+                            unitSystem = state.weightUnit,
+                            advancedTrackingMode = state.advancedTrackingMode,
+                            plateMathEnabled = state.plateMathEnabled,
+                            barWeightKg = state.defaultBarWeightKg,
+                            plateDenominations = state.defaultPlateDenominations,
+                            onExerciseClick = {
+                                onNavigateToExerciseStats(exerciseInSession.exercise.id)
+                            },
+                            onLongPress = onNavigateToExerciseReorder,
+                            onEditExerciseClick = { editingExercise = exerciseInSession.exercise },
+                            warmupPlan = state.warmupPlans[exerciseInSession.order],
+                            onOpenWarmupCalculator = if (state.warmupSetSuggestions) {
+                                { nextSetOrder ->
+                                    warmupFirstSetOrder = nextSetOrder
+                                    showWarmupForOrder = exerciseInSession.order
+                                }
+                            } else {
+                                null
+                            },
+                            onMoveUp = if (index > 0) {
+                                {
+                                    screenModel.moveExerciseUp(exerciseInSession.order)
+                                }
+                            } else {
+                                null
+                            },
+                            onMoveDown = if (index < exercises.lastIndex) {
+                                {
+                                    screenModel.moveExerciseDown(exerciseInSession.order)
+                                }
+                            } else {
+                                null
+                            },
+                            recordDimensions = recordsByExercise[exerciseInSession.order].orEmpty(),
+                            activeWorkoutPresentation = true,
+                            retainedStructure = screenModel.retainedSetStructure(exerciseInSession.sessionExerciseId),
+                            onStructureChanged = { screenModel.retainSetStructure(exerciseInSession.sessionExerciseId, it) },
+                        )
+                        if (index < exercises.lastIndex) {
                             Spacer(modifier = Modifier.height(16.dp))
                             HorizontalDivider(
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f),
@@ -544,18 +524,18 @@ private fun ActiveWorkoutContent(
 
         removeOccurrenceId?.let { id ->
             session.exercises.firstOrNull { it.sessionExerciseId == id }?.let { occurrence ->
-                AlertDialog(
-                    onDismissRequest = { removeOccurrenceId = null },
-                    title = { Text("Remove exercise?") },
-                    text = { Text(if (occurrence.sets.isNotEmpty())
-                        "Remove ${occurrence.exercise.name} and its ${occurrence.sets.size} recorded sets? This cannot be undone."
-                        else "Remove ${occurrence.exercise.name} from this workout?") },
-                    confirmButton = { TextButton(enabled = !state.isBusy, onClick = {
+                DeleteSheet(
+                    title = "Remove exercise?",
+                    item = occurrence.exercise.name,
+                    detail = occurrence.sets.size.takeIf { it > 0 }?.let { if (it == 1) "1 logged set" else "$it logged sets" },
+                    confirmLabel = "Remove",
+                    enabled = !state.isBusy,
+                    onConfirm = {
                         closeKeyboard()
                         screenModel.removeExercise(id)
                         removeOccurrenceId = null
-                    }) { Text("Remove", color = MaterialTheme.colorScheme.error) } },
-                    dismissButton = { TextButton(onClick = { removeOccurrenceId = null }) { Text("Cancel") } },
+                    },
+                    onDismiss = { removeOccurrenceId = null },
                 )
             }
         }

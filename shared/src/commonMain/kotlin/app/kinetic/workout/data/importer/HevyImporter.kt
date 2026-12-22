@@ -15,7 +15,6 @@ import app.kinetic.workout.domain.model.SessionStatus
 import app.kinetic.workout.domain.model.WorkoutSession
 import app.kinetic.workout.domain.model.WorkoutTemplate
 import app.kinetic.workout.domain.model.toWorkoutTemplate
-import app.kinetic.workout.domain.model.withNormalizedSupersets
 import app.kinetic.workout.domain.repository.ExerciseRepository
 import app.kinetic.workout.domain.repository.WorkoutSessionRepository
 import kotlin.time.Duration.Companion.ZERO
@@ -73,7 +72,7 @@ class HevyImporter(
                         notes = importedExercise.notes,
                         sets = importedExercise.sets.normalizedFor(exercise.trackingType),
                     )
-                }.withSupersetGroups(workout),
+                },
                 startedAt = workout.startedAt,
                 endedAt = workout.endedAt,
                 status = SessionStatus.COMPLETED,
@@ -218,14 +217,6 @@ class HevyImporter(
         } else {
             this
         }
-
-    /** Each distinct source `superset_id` becomes a group; one used by a single exercise is not a superset. */
-    private fun List<ExerciseInSession>.withSupersetGroups(workout: HevyWorkout): List<ExerciseInSession> {
-        val supersetIds = workout.exercises.mapNotNull { it.supersetId }.distinct()
-        return zip(workout.exercises) { occurrence, source ->
-            occurrence.copy(supersetGroup = source.supersetId?.let { supersetIds.indexOf(it) + 1 })
-        }.withNormalizedSupersets()
-    }
 
     private fun exerciseSignature(session: WorkoutSession): String =
         session.exercises.joinToString("|") { it.exercise.id }

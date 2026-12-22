@@ -2,41 +2,9 @@ package app.kinetic.workout.ui.screens.assistant
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
-import org.intellij.markdown.flavours.gfm.GFMElementTypes
-import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
-import org.intellij.markdown.parser.MarkdownParser
 
 class AssistantMarkdownTest {
-    @Test
-    fun `closed or absent code fences are left unchanged`() {
-        val closed = "Try:\n```kotlin\nval x = 1\n```\nDone."
-
-        assertEquals(closed, closeOpenCodeFence(closed))
-        assertEquals("Plain **text**", closeOpenCodeFence("Plain **text**"))
-        assertEquals("", closeOpenCodeFence(""))
-    }
-
-    @Test
-    fun `streaming open fence is closed so its last line stays in the block`() {
-        assertEquals("```kotlin\nval x = 1\n```", closeOpenCodeFence("```kotlin\nval x = 1"))
-        assertEquals("```\n```", closeOpenCodeFence("```"))
-    }
-
-    @Test
-    fun `indented fences inside list items are counted`() {
-        val partial = "- Step\n  ```\n  ls"
-
-        assertEquals("$partial\n```", closeOpenCodeFence(partial))
-    }
-
-    @Test
-    fun `inline triple backticks mid line do not count as fences`() {
-        val text = "Use ``` to start a block."
-
-        assertEquals(text, closeOpenCodeFence(text))
-    }
+    private fun splitMarkdownBlocks(text: String): List<String> = markdownBlockRanges(text).map(text::substring)
 
     @Test
     fun `blocks split at blank lines between top level blocks`() {
@@ -105,31 +73,8 @@ class AssistantMarkdownTest {
     }
 
     @Test
-    fun `table rows expose header first and one cell node per column`() {
-        val text = "| A | B |\n|---|---|\n| 1 | **2** |\n| 3 | 4 |"
-        val tree = MarkdownParser(GFMFlavourDescriptor()).buildMarkdownTreeFromString(text)
-        val table = tree.children.first { it.type == GFMElementTypes.TABLE }
-
-        val rows = tableRows(table)
-
-        assertEquals(3, rows.size)
-        assertEquals(listOf(2, 2, 2), rows.map { it.size })
-        assertEquals("A", text.substring(rows[0][0].startOffset, rows[0][0].endOffset).trim())
-        assertEquals("**2**", text.substring(rows[1][1].startOffset, rows[1][1].endOffset).trim())
-    }
-
-    @Test
     fun `nested bullet levels cycle markers`() {
         assertEquals(listOf("•", "◦", "▪", "•"), (0..3).map(::bulletMarker))
-    }
-
-    @Test
-    fun `heading blocks are recognised for extra spacing`() {
-        assertTrue(startsWithHeading("## Plan\n- Squat"))
-        assertTrue(startsWithHeading("#"))
-        assertFalse(startsWithHeading("#hashtag"))
-        assertFalse(startsWithHeading("Text\n# Later"))
-        assertFalse(startsWithHeading("    # indented code"))
     }
 
     @Test
@@ -137,5 +82,31 @@ class AssistantMarkdownTest {
         val list = "1. Push\n   - Bench\n     - Paused\n\n2. Pull\n   - Row"
 
         assertEquals(listOf("## Week", list, "> Rest well"), splitMarkdownBlocks("## Week\n\n$list\n\n> Rest well"))
+    }
+
+    @Test
+    fun `only a matching fence ends a code block`() {
+        val longFence = "````\n```\n\ninner\n```\n````"
+        val tildes = "~~~\n```\n\ncode\n~~~"
+
+        assertEquals(listOf(longFence, "After"), splitMarkdownBlocks("$longFence\n\nAfter"))
+        assertEquals(listOf(tildes, "After"), splitMarkdownBlocks("$tildes\n\nAfter"))
+        assertEquals(listOf("Use ``` to start", "a block"), splitMarkdownBlocks("Use ``` to start\n\na block"))
+    }
+
+    @Test
+    fun `fence opened on a list marker line keeps its blank lines`() {
+        val list = "- ```\n  a\n\n  b\n  ```"
+
+        assertEquals(listOf(list, "After"), splitMarkdownBlocks("$list\n\nAfter"))
+    }
+
+    @Test
+    fun `table widths fill the space then wrap then scroll`() {
+        assertEquals(listOf(100, 200), tableColumnWidths(listOf(50, 100), listOf(40, 40), available = 300, widest = 240))
+        assertEquals(listOf(220, 80), tableColumnWidths(listOf(400, 80), listOf(100, 80), available = 300, widest = 240))
+        assertEquals(listOf(240, 150, 100), tableColumnWidths(listOf(400, 150, 100), listOf(120, 150, 100), available = 300, widest = 240))
+        assertEquals(301, tableColumnWidths(listOf(33, 33, 34), listOf(33, 33, 34), available = 301, widest = 240).sum())
+        assertEquals(emptyList(), tableColumnWidths(emptyList(), emptyList(), available = 300, widest = 240))
     }
 }

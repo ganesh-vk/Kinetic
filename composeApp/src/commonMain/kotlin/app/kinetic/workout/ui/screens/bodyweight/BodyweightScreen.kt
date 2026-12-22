@@ -49,6 +49,7 @@ import app.kinetic.workout.presentation.bodyweight.BodyweightScreenModel
 import app.kinetic.workout.presentation.bodyweight.BodyweightUiState
 import app.kinetic.workout.presentation.bodyweight.MeasurementTrendPoint
 import app.kinetic.workout.presentation.bodyweight.WeeklyBodyweight
+import app.kinetic.workout.ui.components.DeleteSheet
 import app.kinetic.workout.ui.components.KineticCard
 import app.kinetic.workout.ui.components.KineticTopAppBar
 import app.kinetic.workout.ui.components.ScrollableDatePickerDialog
@@ -405,24 +406,15 @@ private fun CheckInRow(
         }
     }
     if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete check-in?") },
-            text = { Text("This check-in will be permanently deleted.") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        confirmDelete = false
-                        onDelete()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                ) {
-                    Text("Delete")
-                }
+        DeleteSheet(
+            title = "Delete check-in?",
+            item = formatBodyweightDate(checkIn.recordedAt),
+            detail = checkIn.weightKg?.let { "${it.kgToDisplay(weightUnit)} ${weightUnitLabel(weightUnit)}" },
+            onConfirm = {
+                confirmDelete = false
+                onDelete()
             },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
-            },
+            onDismiss = { confirmDelete = false },
         )
     }
 }

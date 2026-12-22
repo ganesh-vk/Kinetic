@@ -13,7 +13,7 @@ import app.kinetic.workout.domain.usecase.PlanUseCases
 import app.kinetic.workout.domain.usecase.SessionUseCases
 import app.kinetic.workout.domain.usecase.TemplateUseCases
 import app.kinetic.workout.domain.usecase.UserUseCases
-import app.kinetic.workout.presentation.workout.scheduledWorkout
+import app.kinetic.workout.presentation.workout.upNextWorkout
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.datetime.Clock
@@ -23,14 +23,12 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.minus
-import kotlinx.datetime.plus
 import kotlinx.datetime.todayIn
 
 /** What the home-screen widget shows: the next workout and this week's progress. */
 data class HomeWidgetSummary(
     val heading: String,
     val title: String,
-    val dateLabel: String?,
     val workoutsThisWeek: Int,
     val weeklyGoal: Int,
 ) {
@@ -40,7 +38,6 @@ data class HomeWidgetSummary(
 
 private const val DEFAULT_WEEKLY_GOAL = 3
 private const val HISTORY_WINDOW_DAYS = 7
-private val SHORT_WEEKDAYS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 /** Widget summary from the shared use cases; re-emits whenever plans, history, or preferences change. */
 fun observeHomeWidgetSummary(
@@ -76,7 +73,7 @@ fun observeHomeWidgetSummary(
     }
 }
 
-/** Mirrors Home's up-next card: the active plan's scheduled day, or the in-progress workout. */
+/** Mirrors Home's up-next card: the active plan's next workout, or the in-progress workout. */
 @Suppress("LongParameterList")
 internal fun homeWidgetSummary(
     plans: List<WorkoutPlan>,
@@ -100,17 +97,16 @@ internal fun homeWidgetSummary(
         plans.firstOrNull { it.id == selectedPlanId && !it.isArchived }
             ?: plans.firstOrNull { !it.isArchived }
         )?.withCurrentTemplates(templates)
-    val occurrence = scheduledWorkout(activePlan, preferences?.workout, firstDayOfWeek, today)
-    val (heading, title, date) = when {
-        activeSession != null -> Triple("In progress", activeSession.name, null)
-        activePlan == null -> Triple("Up next", "No plan", null)
-        occurrence == null -> Triple("Up next", "No workout scheduled", null)
-        else -> Triple("Up next", occurrence.day.template?.name ?: "Workout", occurrence.date)
+    val upNext = upNextWorkout(activePlan, preferences?.workout)
+    val (heading, title) = when {
+        activeSession != null -> "In progress" to activeSession.name
+        activePlan == null -> "Up next" to "No plan"
+        upNext == null -> "Up next" to "No workouts"
+        else -> "Up next" to (upNext.day.template?.name ?: "Workout")
     }
     return HomeWidgetSummary(
         heading = heading,
         title = title,
-        dateLabel = date?.let { shortDateLabel(it, today) },
         workoutsThisWeek = streak.workoutsThisWeek,
         weeklyGoal = streak.weeklyGoal,
     )
@@ -119,10 +115,4 @@ internal fun homeWidgetSummary(
 private fun WorkoutPlan.withCurrentTemplates(templates: List<WorkoutTemplate>): WorkoutPlan {
     val byId = templates.associateBy { it.id }
     return copy(days = days.map { day -> day.template?.id?.let { day.copy(template = byId[it]) } ?: day })
-}
-
-internal fun shortDateLabel(date: LocalDate, today: LocalDate): String = when (date) {
-    today -> "Today"
-    today.plus(1, DateTimeUnit.DAY) -> "Tomorrow"
-    else -> SHORT_WEEKDAYS[date.dayOfWeek.ordinal]
 }

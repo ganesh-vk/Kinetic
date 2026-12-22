@@ -74,22 +74,22 @@ class KineticPlanShareTest {
     }
 
     @Test
-    fun `superset groups use version three and round trip into the imported template`() {
+    fun `version three files with superset groups still import and exports use the lower versions`() {
         val exercise = sampleTemplate().exercises.single()
-        val grouped = sampleTemplate().copy(exercises = listOf(
-            exercise.copy(supersetGroup = 5),
-            exercise.copy(order = 1, supersetGroup = 5),
-            exercise.copy(order = 2),
-        ))
-        val plan = samplePlan().copy(version = 7, days = listOf(WorkoutPlanDay(1, "Monday", grouped)))
-        val encoded = KineticPlanShareCodec.encode(plan.toKineticPlanShare())
-        assertTrue(encoded.contains("\"version\":3"))
-        val share = assertIs<KineticPlanShareDecodeResult.Success>(KineticPlanShareCodec.decode(encoded)).share
-        assertEquals(listOf(1, 1, null), share.templates.single().exercises.map { it.supersetGroup })
-        val restored = share.templates.single().toDomain(mapOf(exercise.exercise.id to exercise.exercise))
-        assertEquals(listOf(1, 1, null), restored.exercises.map { it.supersetGroup })
-        assertIs<KineticPlanShareDecodeResult.Invalid>(KineticPlanShareCodec.decode(encoded.replace("\"version\":3", "\"version\":2")))
-        assertFalse(KineticPlanShareCodec.encode(samplePlan().toKineticPlanShare()).contains("supersetGroup"))
+        val template = sampleTemplate().copy(exercises = listOf(exercise, exercise.copy(order = 1)))
+        val plan = samplePlan().copy(version = 7, days = listOf(WorkoutPlanDay(1, "Monday", template)))
+        val current = KineticPlanShareCodec.encode(plan.toKineticPlanShare())
+        assertTrue(current.contains("\"version\":1"))
+        assertFalse(current.contains("supersetGroup"))
+        val old = current.replace("\"version\":1", "\"version\":3")
+            .replace(Regex("(\"progressionPercentage\":[^,}]+)"), "$1,\"supersetGroup\":1")
+        assertEquals(2, Regex("supersetGroup").findAll(old).count())
+
+        val share = assertIs<KineticPlanShareDecodeResult.Success>(KineticPlanShareCodec.decode(old)).share
+        val imported = share.templates.single().toDomain(mapOf(exercise.exercise.id to exercise.exercise))
+
+        assertEquals(listOf(0, 1), imported.exercises.map { it.order })
+        assertEquals(current, KineticPlanShareCodec.encode(plan.copy(days = listOf(WorkoutPlanDay(1, "Monday", imported))).toKineticPlanShare()))
     }
 
     @Test

@@ -1,5 +1,6 @@
 package app.kinetic.workout.presentation.data
 
+import app.kinetic.workout.domain.stats.RadarMuscle
 import app.kinetic.workout.domain.model.BodyweightEntry
 import app.kinetic.workout.domain.model.Exercise
 import app.kinetic.workout.domain.model.ExerciseInSession

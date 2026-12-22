@@ -30,8 +30,6 @@ data class HevyExercise(
     val name: String,
     val notes: String?,
     val sets: List<RecordedSet>,
-    /** Source `superset_id`; consecutive exercises sharing one form a superset. */
-    val supersetId: String? = null,
 )
 
 class HevyCsvParser {
@@ -151,8 +149,6 @@ class HevyCsvParser {
                 }
             }
 
-            if (exercise.supersetId == null) exercise.supersetId = value("superset_id").ifBlank { null }
-
             exercise.sets += RecordedSet(
                 id = setIndex,
                 setType = setType,
@@ -177,7 +173,7 @@ class HevyCsvParser {
                     exercises = workout.exercises.filter { it.sets.isNotEmpty() }.map {
                         HevyExercise(it.name, it.notes.joinToString("\n").ifBlank { null }, it.sets.mapIndexed { index, set ->
                             set.copy(id = index + 1)
-                        }, it.supersetId)
+                        })
                     },
                     sessionId = workout.sessionId,
                 )
@@ -278,7 +274,6 @@ class HevyCsvParser {
         val sets: MutableList<RecordedSet> = mutableListOf(),
         val notes: MutableList<String> = mutableListOf<String>().apply { initialNotes?.let(::add) },
         var lastSourceSetIndex: Int = -1,
-        var supersetId: String? = null,
     )
 
     private sealed interface ParsedNumber

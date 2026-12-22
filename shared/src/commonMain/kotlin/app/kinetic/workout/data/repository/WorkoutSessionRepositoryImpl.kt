@@ -35,8 +35,6 @@ import app.kinetic.workout.domain.model.WorkoutTemplate
 import app.kinetic.workout.domain.model.defaultSetTargets
 import app.kinetic.workout.domain.model.validationError
 import app.kinetic.workout.domain.model.validWorkoutPhotos
-import app.kinetic.workout.domain.model.normalizeSupersetGroups
-import app.kinetic.workout.domain.model.withNormalizedSupersets
 import app.kinetic.workout.domain.repository.ActiveSessionHeader
 import app.kinetic.workout.domain.repository.WorkoutSessionRepository
 import app.kinetic.workout.domain.repository.AnalyticsCacheRepository
@@ -227,7 +225,6 @@ class WorkoutSessionRepositoryImpl(
                         description = description,
                         startedAt = sessionStartTime,
                     )
-                val supersetGroups = normalizeSupersetGroups(templateExercises.map { it.supersetGroup })
                 val sessionExercises = templateExercises.mapIndexed { index, templateExercise ->
                     val plannedTargets = templateTargetsByExerciseOrder[templateExercise.exerciseOrder]
                         .orEmpty()
@@ -244,7 +241,6 @@ class WorkoutSessionRepositoryImpl(
                             restBetweenSetsSeconds = templateExercise.restBetweenSetsSeconds,
                             // Template instructions/history are guidance, never a new workout's recorded notes.
                             notes = null,
-                            supersetGroup = supersetGroups[index],
                         ),
                         plannedSetTargets = plannedTargets.map { it.toSessionEntity(0) },
                     )
@@ -385,7 +381,7 @@ class WorkoutSessionRepositoryImpl(
                         reviewedName = reviewedName,
                         template = template?.let { updated -> TemplateImportGraph(
                             template = updated.toEntity(),
-                            exercises = updated.exercises.withNormalizedSupersets().map { it.toEntity(updated.id) },
+                            exercises = updated.exercises.map { it.toEntity(updated.id) },
                             setTargets = updated.exercises.flatMap { exercise ->
                                 exercise.setTargets.map { it.toEntity(updated.id, exercise.order) }
                             },
@@ -566,7 +562,7 @@ class WorkoutSessionRepositoryImpl(
                 val allSets = session.exercises.flatMap { it.sets }
                 SessionImportGraph(
                     session = session.toEntity(),
-                    exercises = session.exercises.withNormalizedSupersets().map { exercise ->
+                    exercises = session.exercises.map { exercise ->
                         ExerciseImportGraph(
                             exercise = exercise.exercise.toEntity(),
                             sessionExercise = exercise.toEntity(session.sessionId),
@@ -592,7 +588,7 @@ class WorkoutSessionRepositoryImpl(
             val templateGraphs = templates.map { template ->
                 TemplateImportGraph(
                     template = template.toEntity(),
-                    exercises = template.exercises.withNormalizedSupersets().map { it.toEntity(template.id) },
+                    exercises = template.exercises.map { it.toEntity(template.id) },
                     setTargets = template.exercises.flatMap { exercise ->
                         exercise.setTargets.map { it.toEntity(template.id, exercise.order) }
                     },
@@ -624,7 +620,7 @@ class WorkoutSessionRepositoryImpl(
         val allSets = session.exercises.flatMap { it.sets }
         return SessionImportGraph(
             session = session.toEntity(),
-            exercises = session.exercises.withNormalizedSupersets().map { exercise ->
+            exercises = session.exercises.map { exercise ->
                 ExerciseImportGraph(
                     exercise = exercise.exercise.toEntity(),
                     sessionExercise = exercise.toEntity(session.sessionId),
@@ -825,26 +821,6 @@ class WorkoutSessionRepositoryImpl(
         }
     }.getOrElse { AppResult.Error(DomainError.StorageError) }
 
-    override suspend fun updateSupersetGroups(
-        sessionId: String,
-        groupsByOccurrenceId: Map<Long, Int?>,
-    ): AppResult<WorkoutSession> = runCatchingCancellable {
-        writeCoordinator.withWrite {
-            val session = sessionDao.getSessionById(sessionId)
-                ?: return@withWrite AppResult.Error(DomainError.SessionError.NotFound)
-            if (session.status != SessionStatus.IN_PROGRESS.name) {
-                return@withWrite AppResult.Error(DomainError.SessionError.AlreadyCompleted)
-            }
-            if (!sessionDao.updateSupersetGroupsAtomically(sessionId, groupsByOccurrenceId)) {
-                return@withWrite AppResult.Error(DomainError.SessionError.NotFound)
-            }
-            AppResult.Success(buildSessionFromEntity(session))
-        }
-    }.getOrElse {
-        logger?.repositoryFailure(SESSION_TAG, "Failed to update supersets", it)
-        AppResult.Error(DomainError.StorageError)
-    }
-
     override suspend fun getLastExerciseNotes(exerciseIds: List<String>): Map<String, String?> {
         val notes = mutableMapOf<String, String?>()
         exerciseIds.forEach { notes[it] = null }
@@ -857,20 +833,19 @@ class WorkoutSessionRepositoryImpl(
 
     /**
      * Compares the stored template graph with [expected] as the read model loads it: target set
-     * counts come from the target rows, so a stale stored `target_sets` value is not a change.
+     * counts come from the target rows, so a stale stored `target_sets` value is not a change, and
+     * neither is a legacy `superset_group`.
      */
     private suspend fun storedTemplateMatches(expected: WorkoutTemplate): Boolean {
         val storedTargets = templateDao.getSetTargetsForTemplate(expected.id)
-        val stored = templateDao.getExercisesForTemplate(expected.id)
-        val storedGroups = normalizeSupersetGroups(stored.map { it.supersetGroup })
-        val storedExercises = stored.mapIndexed { index, exercise ->
+        val storedExercises = templateDao.getExercisesForTemplate(expected.id).map { exercise ->
             exercise.copy(
                 id = 0,
                 targetSets = storedTargets.count { it.exerciseOrder == exercise.exerciseOrder },
-                supersetGroup = storedGroups[index],
+                supersetGroup = null,
             )
         }
-        val expectedExercises = expected.exercises.sortedBy { it.order }.withNormalizedSupersets()
+        val expectedExercises = expected.exercises.sortedBy { it.order }
         return templateDao.getTemplateById(expected.id) == expected.toEntity() &&
             storedExercises == expectedExercises.map { it.toEntity(expected.id).copy(targetSets = it.setTargets.size) } &&
             storedTargets.map { it.copy(id = 0) } == expectedExercises.flatMap { exercise ->
@@ -912,7 +887,7 @@ class WorkoutSessionRepositoryImpl(
         }
         return SessionReplacementGraph(
             session = session.toEntity().copy(rowId = existing.rowId),
-            exercises = session.exercises.withNormalizedSupersets().map { exercise ->
+            exercises = session.exercises.map { exercise ->
                 ExerciseReplacementGraph(
                     sessionExercise = exercise.toEntity(session.sessionId),
                     sets = exercise.sets.mapIndexed { index, set ->

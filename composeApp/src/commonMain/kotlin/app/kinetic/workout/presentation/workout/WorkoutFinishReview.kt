@@ -6,7 +6,6 @@ import app.kinetic.workout.domain.model.TemplateSetTarget
 import app.kinetic.workout.domain.model.WorkoutSession
 import app.kinetic.workout.domain.model.WorkoutTemplate
 import app.kinetic.workout.domain.model.defaultSetTargets
-import app.kinetic.workout.domain.model.withNormalizedSupersets
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -61,13 +60,13 @@ internal fun reviewedTemplateStructure(
         (original ?: ExerciseInTemplate(exercise = occurrence.exercise, order = index,
             targetReps = occurrence.targetReps, targetWeightKg = occurrence.targetWeightKg,
             restBetweenSets = occurrence.restBetweenSets)).copy(order = index,
-            targetSets = targets.size, setTargets = targets, supersetGroup = occurrence.supersetGroup)
+            targetSets = targets.size, setTargets = targets)
     }
-    return template.copy(exercises = exercises.withNormalizedSupersets())
+    return template.copy(exercises = exercises)
 }
 
 internal fun WorkoutTemplate.hasSameStructure(other: WorkoutTemplate): Boolean = structure() == other.structure()
 
-private fun WorkoutTemplate.structure() = exercises.sortedBy { it.order }.withNormalizedSupersets().map {
-    Triple(it.exercise.id, it.setTargets.sortedBy { target -> target.order }.map { target -> target.setType }, it.supersetGroup)
+private fun WorkoutTemplate.structure() = exercises.sortedBy { it.order }.map {
+    it.exercise.id to it.setTargets.sortedBy { target -> target.order }.map { target -> target.setType }
 }

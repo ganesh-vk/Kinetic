@@ -1,5 +1,6 @@
 package app.kinetic.workout.assistant
 
+import app.kinetic.workout.domain.model.MuscleGroup
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.datetime.Instant
@@ -116,8 +117,49 @@ sealed interface ChatItem {
     data class ToolResult(val callId: String, val name: String, val output: String) : ChatItem
 }
 
-/** A write the model wants to make. [summary] is short user-facing copy, e.g. "Log bodyweight 80 kg". */
-data class ToolApproval(val toolName: String, val summary: String)
+/**
+ * A write the model wants to make. [summary] is short user-facing copy, e.g. "Log bodyweight 80 kg". Larger writes
+ * add a [title], e.g. "Create routine", and a [preview] of everything that would be saved or changed. A new routine
+ * has a [routine] instead of a [preview].
+ */
+data class ToolApproval(
+    val toolName: String,
+    val summary: String,
+    val title: String? = null,
+    val kind: ApprovalKind = ApprovalKind.Normal,
+    val preview: List<ApprovalSection> = emptyList(),
+    val routine: RoutinePreview? = null,
+)
+
+/** [Destructive] writes delete one item and are confirmed with a red Delete button. */
+enum class ApprovalKind { Normal, Destructive }
+
+data class ApprovalSection(val rows: List<ApprovalRow>)
+
+/** One preview line. [before] is set only for changes, which read "before → detail". */
+data class ApprovalRow(val label: String, val detail: String? = null, val before: String? = null)
+
+/** A routine to be created; null [weeks] is indefinite. */
+data class RoutinePreview(
+    val description: String?,
+    val weeks: Int?,
+    val deloadWeeks: Set<Int>,
+    val deloadEveryWeeks: Int?,
+    val becomesActive: Boolean,
+    val workouts: List<WorkoutPreview>,
+)
+
+/** [muscleSets] counts working sets by primary muscle; [heatScores] also credits secondary muscles. */
+data class WorkoutPreview(
+    val name: String,
+    val description: String?,
+    val muscleSets: Map<MuscleGroup, Int>,
+    val heatScores: Map<MuscleGroup, Double>,
+    val exercises: List<ExercisePreview>,
+)
+
+/** [sets] is short, e.g. "3 × 8"; [extra] holds everything else that is set, such as warm-ups, weight and notes. */
+data class ExercisePreview(val name: String, val sets: String, val restSeconds: Long, val extra: String?)
 
 sealed interface AgentEvent {
     data class TextDelta(val text: String) : AgentEvent
@@ -131,7 +173,10 @@ sealed interface AgentEvent {
     /** [label] is short user-facing copy, e.g. "Reading history". */
     data class ToolRunning(val label: String) : AgentEvent
 
-    /** Items to append to the transcript, emitted once when the run ends. */
+    /** Items the run just finished, so they can show before it ends. The final event repeats them. */
+    data class ItemsAdded(val items: List<ChatItem>) : AgentEvent
+
+    /** Every item of the run, to append to the transcript once it ends. */
     data class Completed(val items: List<ChatItem>) : AgentEvent
 
     /** Run ended early; [items] holds whatever completed before the failure. */

@@ -45,8 +45,8 @@ internal fun evenlySpacedChartFractions(count: Int): List<Float> =
     (0 until count).map { if (count == 1) 0.5f else it.toFloat() / (count - 1) }
 
 /** One chart's latest layout, shared by drawing and hit testing on the UI thread. */
-internal class LineChartGeometry(private val values: List<Double>, private val inset: Float) {
-    val maximum = values.maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
+internal class LineChartGeometry(private val values: List<Double>, private val inset: Float, private val minimum: Double = 0.0) {
+    val maximum = (values.maxOrNull() ?: minimum).coerceAtLeast(minimum + 1.0)
     private val fractions = evenlySpacedChartFractions(values.size)
     private var lastSize: Size? = null
     private var coordinates = emptyList<Offset>()
@@ -55,7 +55,7 @@ internal class LineChartGeometry(private val values: List<Double>, private val i
 
     fun points(size: Size): List<Offset> {
         if (size == lastSize) return coordinates
-        coordinates = lineChartCoordinates(values, fractions, size, inset, inset, inset, 0.0, maximum)
+        coordinates = lineChartCoordinates(values, fractions, size, inset, inset, inset, minimum, maximum)
         line.reset()
         area.reset()
         val bottom = size.height - inset

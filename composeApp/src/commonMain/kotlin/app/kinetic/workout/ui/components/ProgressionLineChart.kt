@@ -46,6 +46,10 @@ fun ProgressionLineChart(
     axisMaxLabel: String? = null,
     minPlotWidth: Dp = 0.dp,
     useDataStyle: Boolean = false,
+    description: String? = null,
+    axisMinimum: Double = 0.0,
+    axisMinLabel: String = "0",
+    showLatest: Boolean = false,
 ) {
     var selectedIndex by remember(data, unit) { mutableStateOf<Int?>(null) }
     if (data.isEmpty()) {
@@ -69,13 +73,13 @@ fun ProgressionLineChart(
     val plotHeight = if (useDataStyle) 200.dp else 160.dp
     val inset = with(LocalDensity.current) { 8.dp.toPx() }
     val zone = TimeZone.currentSystemDefault()
-    val geometry = remember(data, inset) { LineChartGeometry(data.map { it.value }, inset) }
+    val geometry = remember(data, inset, axisMinimum) { LineChartGeometry(data.map { it.value }, inset, axisMinimum) }
     val dates = remember(data, zone) { data.map { it.date.toLocalDateTime(zone).date } }
     val readouts = remember(data, dates, unit) {
-        data.mapIndexed { index, point -> ChartValue(chartReadoutDate(dates[index]), point.value.toFixedDecimals(1), unit) }
+        data.mapIndexed { index, point -> ChartValue(point.detail ?: chartReadoutDate(dates[index]), point.valueText ?: point.value.toFixedDecimals(1), unit) }
     }
     val labels = remember(readouts, dates) {
-        readouts.mapIndexed { index, point -> "${dates[index]}: ${point.value}" + if (unit.isBlank()) "" else " $unit" }
+        readouts.mapIndexed { index, point -> "${data[index].detail ?: dates[index]}: ${point.value}" + if (unit.isBlank()) "" else " $unit" }
     }
 
     Column(
@@ -83,7 +87,7 @@ fun ProgressionLineChart(
             .fillMaxWidth()
             .padding(top = 10.dp),
     ) {
-        ChartSelectedValue(readouts, selectedIndex, color = primaryColor)
+        ChartSelectedValue(readouts, selectedIndex ?: data.lastIndex.takeIf { showLatest }, color = primaryColor)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             Column(Modifier.horizontalScroll(rememberScrollState()).width(maxOf(maxWidth, minPlotWidth))) {
                 Row(Modifier.fillMaxWidth()) {
@@ -92,7 +96,7 @@ fun ProgressionLineChart(
                             .padding(vertical = 8.dp), verticalArrangement = Arrangement.SpaceBetween) {
                             Text(axisMaxLabel, style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("0", style = MaterialTheme.typography.labelMedium,
+                            Text(axisMinLabel, style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -101,7 +105,7 @@ fun ProgressionLineChart(
                     ) {
                         Canvas(
                             modifier = Modifier.fillMaxWidth().fillMaxHeight()
-                                .chartPointSelection(labels, selectedIndex, { selectedIndex = it }, coordinates = geometry::points),
+                                .chartPointSelection(labels, selectedIndex, { selectedIndex = it }, description, geometry::points),
                         ) {
                             val topInset = inset
                             val plotLeft = inset

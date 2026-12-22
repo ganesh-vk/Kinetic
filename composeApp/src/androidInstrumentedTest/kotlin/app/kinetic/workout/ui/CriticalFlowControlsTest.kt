@@ -413,32 +413,27 @@ class CriticalFlowControlsTest {
     }
 
     @Test
-    fun planDayExposesIndependentScheduleStartEditAndRemoveActions() {
+    fun planDayExposesIndependentStartEditAndRemoveActions() {
         var starts = 0
         var edits = 0
         var removes = 0
-        var scheduledWeekday = 1
         composeRule.setContent {
             MaterialTheme {
                 PlanDayCard(
                     day = WorkoutPlanDay(
                         dayNumber = 1,
-                        label = "Day 1",
+                        label = "Workout 1",
                         template = WorkoutTemplate(id = "template-1", name = "Full Body"),
                     ),
                     isHighlighted = true,
                     onStart = { starts++ },
                     onEdit = { edits++ },
                     onRemove = { removes++ },
-                    scheduledWeekday = scheduledWeekday,
-                    orderedWeekdays = (1..7).toList(),
-                    onScheduledWeekdayChange = { scheduledWeekday = it },
                 )
             }
         }
 
-        composeRule.onNodeWithText("MON").assertIsDisplayed().performClick()
-        composeRule.onNodeWithText("Tuesday").performClick()
+        composeRule.onNodeWithText("Up next").assertIsDisplayed()
         composeRule.onNodeWithText("Full Body").assertIsDisplayed().performClick()
         composeRule.onNodeWithContentDescription("Start Full Body").performClick()
         composeRule.onNodeWithContentDescription("Options for Full Body").performClick()
@@ -449,7 +444,6 @@ class CriticalFlowControlsTest {
             assertEquals(1, edits)
             assertEquals(1, starts)
             assertEquals(1, removes)
-            assertEquals(2, scheduledWeekday)
         }
     }
 

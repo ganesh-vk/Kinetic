@@ -1,5 +1,11 @@
 package app.kinetic.workout.presentation.exercise
 
+import app.kinetic.workout.domain.stats.ExerciseProgressionMetric
+import app.kinetic.workout.domain.stats.ExerciseProgressionPoint
+import app.kinetic.workout.domain.stats.cutoffInstant
+import app.kinetic.workout.domain.stats.defaultProgressionMetric
+import app.kinetic.workout.domain.stats.exerciseProgressionPoints
+import app.kinetic.workout.domain.stats.progressionInterpretation
 import app.kinetic.workout.domain.model.Equipment
 import app.kinetic.workout.domain.model.Exercise
 import app.kinetic.workout.domain.model.ExerciseCategory

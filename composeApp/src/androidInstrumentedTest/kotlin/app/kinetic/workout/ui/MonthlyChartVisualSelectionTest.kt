@@ -30,7 +30,7 @@ import app.kinetic.workout.core.theme.PaletteTheme
 import app.kinetic.workout.domain.model.preferences.WeightUnit
 import app.kinetic.workout.presentation.data.MonthlyReportMetric
 import app.kinetic.workout.presentation.data.MonthlyTrendPoint
-import app.kinetic.workout.presentation.data.RadarMuscle
+import app.kinetic.workout.domain.stats.RadarMuscle
 import app.kinetic.workout.presentation.data.RadarMuscleDistribution
 import app.kinetic.workout.presentation.data.ReportMonth
 import app.kinetic.workout.ui.screens.data.components.MonthlyBarChartSection

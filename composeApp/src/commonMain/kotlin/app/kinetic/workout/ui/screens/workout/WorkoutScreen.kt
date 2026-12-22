@@ -23,6 +23,7 @@ import app.kinetic.workout.domain.model.WorkoutPlan
 import app.kinetic.workout.domain.model.WorkoutPlanProgress
 import app.kinetic.workout.domain.model.WorkoutTemplate
 import app.kinetic.workout.presentation.workout.WorkoutScreenModel
+import app.kinetic.workout.ui.components.DeleteSheet
 import app.kinetic.workout.ui.platform.rememberJsonShare
 import app.kinetic.workout.ui.components.ChoiceBottomSheet
 import app.kinetic.workout.ui.components.ChoiceBottomSheetOption
@@ -30,7 +31,6 @@ import app.kinetic.workout.ui.platform.jsonFileName
 import app.kinetic.workout.ui.platform.rememberPlanFileActions
 import app.kinetic.workout.ui.screens.plan.PLAN_FILE_FALLBACK
 import app.kinetic.workout.ui.screens.plan.PlanImportPreviewDialog
-import app.kinetic.workout.presentation.workout.orderedWeekdays
 import app.kinetic.workout.ui.components.KineticCard
 import app.kinetic.workout.ui.components.PlanDayCard
 import app.kinetic.workout.ui.components.PlanCompletionDialog
@@ -138,7 +138,7 @@ fun WorkoutScreen(
                 if (plan != null) item {
                     KineticCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                         if (plan.days.isEmpty()) {
-                            Text("No workout days in this routine", Modifier.padding(14.dp),
+                            Text("No workouts in this routine", Modifier.padding(14.dp),
                                 style = MaterialTheme.typography.bodyMedium)
                         }
                         plan.days.forEachIndexed { index, day ->
@@ -161,11 +161,6 @@ fun WorkoutScreen(
                                         else onNavigateToPlanEditor(plan.id)
                                     },
                                     onRemove = { dayPendingRemoval = plan.id to day },
-                                    scheduledWeekday = state.scheduledWeekdays.getOrNull(day.dayNumber - 1),
-                                    orderedWeekdays = orderedWeekdays(state.firstDayOfWeek),
-                                    onScheduledWeekdayChange = { weekday ->
-                                        screenModel.setPlanDayWeekday(plan.id, day.dayNumber - 1, weekday)
-                                    },
                                 )
                             }
                         }
@@ -257,46 +252,29 @@ fun WorkoutScreen(
 
         dayPendingRemoval?.let { (planId, day) ->
             val workoutName = day.template?.name ?: day.label ?: "Workout ${day.dayNumber}"
-            AlertDialog(
-                onDismissRequest = { dayPendingRemoval = null },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            dayPendingRemoval = null
-                            screenModel.removeDayFromPlan(planId, day)
-                        },
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    ) {
-                        Text("Remove")
-                    }
+            DeleteSheet(
+                title = "Remove from routine?",
+                item = workoutName,
+                detail = day.template?.let { "${it.exercises.size} ex" },
+                confirmLabel = "Remove",
+                onConfirm = {
+                    dayPendingRemoval = null
+                    screenModel.removeDayFromPlan(planId, day)
                 },
-                dismissButton = {
-                    TextButton(onClick = { dayPendingRemoval = null }) { Text("Cancel") }
-                },
-                title = { Text("Remove workout?") },
-                text = { Text("Remove $workoutName from this plan? The workout template will not be deleted.") },
+                onDismiss = { dayPendingRemoval = null },
             )
         }
 
         templatePendingDeletion?.let { template ->
-            AlertDialog(
-                onDismissRequest = { templatePendingDeletion = null },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            templatePendingDeletion = null
-                            screenModel.deleteTemplate(template.id)
-                        },
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    ) {
-                        Text("Delete")
-                    }
+            DeleteSheet(
+                title = "Delete template?",
+                item = template.name,
+                detail = "${template.exercises.size} ex · ${template.exercises.sumOf { it.setTargets.size }} sets",
+                onConfirm = {
+                    templatePendingDeletion = null
+                    screenModel.deleteTemplate(template.id)
                 },
-                dismissButton = {
-                    TextButton(onClick = { templatePendingDeletion = null }) { Text("Cancel") }
-                },
-                title = { Text("Delete template?") },
-                text = { Text("Delete '${template.name}'? This cannot be undone.") },
+                onDismiss = { templatePendingDeletion = null },
             )
         }
 

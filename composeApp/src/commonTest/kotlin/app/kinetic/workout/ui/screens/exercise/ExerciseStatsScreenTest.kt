@@ -1,6 +1,6 @@
 package app.kinetic.workout.ui.screens.exercise
 
-import app.kinetic.workout.presentation.exercise.progressionMetricsFor
+import app.kinetic.workout.domain.stats.progressionMetricsFor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -10,7 +10,7 @@ import app.kinetic.workout.domain.model.ExerciseTrackingType
 import app.kinetic.workout.domain.model.RecordedSet
 import app.kinetic.workout.domain.model.WorkoutSession
 import app.kinetic.workout.domain.model.preferences.WeightUnit
-import app.kinetic.workout.presentation.exercise.ExerciseProgressionMetric
+import app.kinetic.workout.domain.stats.ExerciseProgressionMetric
 
 class ExerciseStatsScreenTest {
     @Test

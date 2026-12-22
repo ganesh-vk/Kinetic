@@ -60,6 +60,7 @@ data class TemplateExerciseEntity(
     val progressionIncrementKg: Double? = null,
     @ColumnInfo(name = "progression_percentage")
     val progressionPercentage: Double? = null,
+    /** Legacy column: older rows and backups may hold a value. Never read into the domain; always written as null. */
     @ColumnInfo(name = "superset_group", defaultValue = "NULL")
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)

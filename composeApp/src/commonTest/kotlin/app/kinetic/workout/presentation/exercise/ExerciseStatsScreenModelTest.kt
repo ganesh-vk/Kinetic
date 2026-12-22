@@ -1,5 +1,7 @@
 package app.kinetic.workout.presentation.exercise
 
+import app.kinetic.workout.domain.stats.ExerciseProgressionMetric
+import app.kinetic.workout.domain.stats.TimeRangeFilter
 import app.kinetic.workout.core.result.AppResult
 import app.kinetic.workout.core.result.DomainError
 import app.kinetic.workout.domain.model.Equipment

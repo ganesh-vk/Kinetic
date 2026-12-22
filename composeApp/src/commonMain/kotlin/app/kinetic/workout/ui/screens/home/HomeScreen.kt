@@ -34,7 +34,7 @@ import app.kinetic.workout.domain.model.preferences.WeightUnit
 import app.kinetic.workout.domain.stats.StreakCalculator
 import app.kinetic.workout.presentation.home.HomeScreenModel
 import app.kinetic.workout.presentation.home.HomeUiState
-import app.kinetic.workout.presentation.workout.PlanSchedule
+import app.kinetic.workout.presentation.workout.UpNextWorkout
 import app.kinetic.workout.presentation.workout.WorkoutScreenModel
 import app.kinetic.workout.presentation.workout.WorkoutUiState
 import app.kinetic.workout.ui.components.ActivityHeatmap
@@ -51,13 +51,10 @@ import com.composables.icons.materialsymbols.outlined.Local_fire_department
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Clock
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.plus
 import kotlinx.datetime.todayIn
 import kotlinx.datetime.toLocalDateTime
 
-private const val DAYS_IN_WEEK = 7
 private const val MINUTES_IN_HOUR = 60
 private const val DATE_ABBREVIATION_LENGTH = 3
 
@@ -83,16 +80,15 @@ fun HomeScreen(
         workoutState = workoutState,
         onNavigateToWorkout = onNavigateToWorkout,
         onNavigateToActiveWorkout = onNavigateToActiveWorkout,
-        onStartUpNext = { occurrence ->
+        onStartUpNext = { upNext ->
             workoutScreenModel.startWorkout(
-                templateId = occurrence.day.template?.id,
-                name = occurrence.day.template?.name ?: "Workout",
-                planDayIndex = occurrence.dayIndex,
+                templateId = upNext.day.template?.id,
+                name = upNext.day.template?.name ?: "Workout",
+                planDayIndex = upNext.dayIndex,
                 onStarted = onNavigateToActiveWorkout,
             )
         },
         onSkipUpNext = workoutScreenModel::skipUpNext,
-        onRescheduleUpNext = workoutScreenModel::rescheduleUpNext,
         onNavigateToHistoricWorkout = onNavigateToHistoricWorkout,
         onCreateHistoricWorkout = onCreateHistoricWorkout,
         onSearchQueryChanged = screenModel::onSearchQueryChanged,
@@ -125,9 +121,8 @@ internal fun HomeContent(
     workoutState: WorkoutUiState,
     onNavigateToWorkout: () -> Unit,
     onNavigateToActiveWorkout: () -> Unit,
-    onStartUpNext: (PlanSchedule) -> Unit,
+    onStartUpNext: (UpNextWorkout) -> Unit,
     onSkipUpNext: () -> Unit,
-    onRescheduleUpNext: (PlanSchedule, LocalDate) -> Unit,
     onNavigateToHistoricWorkout: (String) -> Unit,
     onCreateHistoricWorkout: () -> Unit,
     onSearchQueryChanged: (String) -> Unit,
@@ -149,7 +144,6 @@ internal fun HomeContent(
     onChooseAnotherPlan: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var rescheduling by remember { mutableStateOf<PlanSchedule?>(null) }
     var monthExpanded by rememberSaveable { mutableStateOf(false) }
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
     val searchActive = state.searchQuery.isNotEmpty() || state.activeFilterCount > 0
@@ -166,7 +160,6 @@ internal fun HomeContent(
                 onResume = onNavigateToActiveWorkout,
                 onStart = onStartUpNext,
                 onSkip = onSkipUpNext,
-                onReschedule = { occurrence -> rescheduling = occurrence },
                 onConfigure = onNavigateToWorkout,
                 streak = state.streak,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
@@ -270,17 +263,6 @@ internal fun HomeContent(
         )
     }
 
-    rescheduling?.let { occurrence ->
-        RescheduleWorkoutDialog(
-            occurrence = occurrence,
-            onDismiss = { rescheduling = null },
-            onConfirm = { date ->
-                rescheduling = null
-                onRescheduleUpNext(occurrence, date)
-            },
-        )
-    }
-
     val completionPlan = workoutState.completionPromptPlanId
         ?.let { planId -> workoutState.plans.firstOrNull { it.id == planId } }
     completionPlan?.let { plan ->
@@ -328,18 +310,16 @@ internal fun UpNextCard(
     state: WorkoutUiState,
     activeSession: ActiveSessionHeader?,
     onResume: () -> Unit,
-    onStart: (PlanSchedule) -> Unit,
+    onStart: (UpNextWorkout) -> Unit,
     onSkip: () -> Unit,
-    onReschedule: (PlanSchedule) -> Unit,
     onConfigure: () -> Unit,
     modifier: Modifier = Modifier,
     streak: StreakCalculator.StreakResult = StreakCalculator.StreakResult.EMPTY,
 ) {
-    val occurrence = state.upNextWorkout
+    val upNext = state.upNextWorkout
     val hasActiveWorkout = activeSession != null
     val date = activeSession?.startedAt?.toLocalDateTime(TimeZone.currentSystemDefault())?.date
-        ?: occurrence?.date
-    var showMenu by remember(activeSession?.sessionId, occurrence) { mutableStateOf(false) }
+    var showMenu by remember(activeSession?.sessionId, upNext) { mutableStateOf(false) }
     KineticCard(modifier = modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -359,7 +339,7 @@ internal fun UpNextCard(
                 fun DateLabel() {
                     date?.let {
                         Text(
-                            text = formatOccurrenceDate(it),
+                            text = formatStartDate(it),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -382,26 +362,26 @@ internal fun UpNextCard(
                     }
                 }
             }
-            if (occurrence == null && !hasActiveWorkout) {
+            if (upNext == null && !hasActiveWorkout) {
                 val message = when {
-                    state.isLoading -> "Loading your schedule…"
-                    state.activePlan == null -> "No workout scheduled"
-                    state.activePlan.days.isEmpty() -> "Add a day to ${state.activePlan.name}."
-                    else -> "Attach a workout to a plan day."
+                    state.isLoading -> "Loading…"
+                    state.activePlan == null -> "No active routine"
+                    state.activePlan.days.isEmpty() -> "Add a workout to ${state.activePlan.name}."
+                    else -> "Choose a workout for ${state.activePlan.name}."
                 }
                 Text(message, style = MaterialTheme.typography.titleMedium)
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            text = activeSession?.name ?: occurrence?.day?.template?.name ?: "Workout",
+                            text = activeSession?.name ?: upNext?.day?.template?.name ?: "Workout",
                             style = MaterialTheme.typography.titleLarge,
                         )
-                        if (!hasActiveWorkout && occurrence != null) {
+                        if (!hasActiveWorkout && upNext != null) {
                             val subtitle = buildList {
-                                add(occurrence.planName)
-                                add("Day ${occurrence.day.dayNumber}")
-                                occurrence.day.template?.let { template ->
+                                add(upNext.planName)
+                                add("Workout ${upNext.day.dayNumber}")
+                                upNext.day.template?.let { template ->
                                     val count = template.exercises.size
                                     add(if (count == 1) "1 exercise" else "$count exercises")
                                     template.estimatedDuration?.let { add("~${it.inWholeMinutes} min") }
@@ -416,16 +396,12 @@ internal fun UpNextCard(
                             Icon(MaterialSymbols.Outlined.More_vert, contentDescription = "Workout options")
                         }
                         DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                            if (!hasActiveWorkout && occurrence != null) {
+                            if (!hasActiveWorkout && upNext != null) {
                                 DropdownMenuItem(
                                     text = { Text("Skip") },
-                                    enabled = !state.isScheduleBusy,
+                                    enabled = !state.isSkipping &&
+                                        state.activePlan?.days?.count { it.template != null } != 1,
                                     onClick = { showMenu = false; onSkip() },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Reschedule") },
-                                    enabled = !state.isScheduleBusy,
-                                    onClick = { showMenu = false; onReschedule(occurrence) },
                                 )
                             }
                             DropdownMenuItem(
@@ -440,11 +416,11 @@ internal fun UpNextCard(
                 onClick = {
                     when {
                         hasActiveWorkout -> onResume()
-                        occurrence != null -> onStart(occurrence)
+                        upNext != null -> onStart(upNext)
                         else -> onConfigure()
                     }
                 },
-                enabled = hasActiveWorkout || (!state.isLoading && !state.isScheduleBusy),
+                enabled = hasActiveWorkout || (!state.isLoading && !state.isSkipping),
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {
@@ -539,50 +515,10 @@ private fun ActivityWeekStrip(state: HomeUiState, expanded: Boolean, onToggle: (
     }
 }
 
-@Composable
-internal fun RescheduleWorkoutDialog(
-    occurrence: PlanSchedule,
-    onDismiss: () -> Unit,
-    onConfirm: (LocalDate) -> Unit,
-) {
-    val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
-    var selectedDate by remember(occurrence) { mutableStateOf(today) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Reschedule workout") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Move ${occurrence.day.template?.name ?: "workout"} to")
-                Text(
-                    text = formatOccurrenceDate(selectedDate),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    listOf(0 to "Today", 1 to "+1 day", 3 to "+3 days", DAYS_IN_WEEK to "+1 week").forEach { (days, label) ->
-                        AssistChip(
-                            onClick = { selectedDate = today.plus(days, DateTimeUnit.DAY) },
-                            label = { Text(label, maxLines = 1) },
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = { onConfirm(selectedDate) }) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
-}
-
-private fun formatOccurrenceDate(date: LocalDate): String {
+private fun formatStartDate(date: LocalDate): String {
     val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
     return when (date) {
         today -> formatHomeDate(date, "Today")
-        today.plus(1, DateTimeUnit.DAY) -> formatHomeDate(date, "Tomorrow")
         else -> formatHomeDate(date)
     }
 }

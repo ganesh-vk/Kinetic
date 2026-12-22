@@ -1,4 +1,4 @@
-package app.kinetic.workout.presentation.exercise
+package app.kinetic.workout.domain.stats
 
 import app.kinetic.workout.domain.model.Equipment
 import app.kinetic.workout.domain.model.Exercise
@@ -8,7 +8,6 @@ import app.kinetic.workout.domain.model.RecordedSet
 import app.kinetic.workout.domain.model.SetType
 import app.kinetic.workout.domain.model.WorkoutSession
 import app.kinetic.workout.domain.model.preferences.OneRepMaxFormula
-import app.kinetic.workout.domain.stats.OneRepMaxCalculator
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
@@ -61,7 +60,7 @@ data class ExerciseProgressionPoint(
     val dateLabel: String,
 )
 
-internal fun defaultProgressionMetric(exercise: Exercise): ExerciseProgressionMetric {
+fun defaultProgressionMetric(exercise: Exercise): ExerciseProgressionMetric {
     if (exercise.trackingType == ExerciseTrackingType.DURATION) {
         return ExerciseProgressionMetric.DURATION
     }
@@ -81,7 +80,7 @@ internal fun defaultProgressionMetric(exercise: Exercise): ExerciseProgressionMe
     }
 }
 
-internal fun progressionMetricsFor(trackingType: ExerciseTrackingType): List<ExerciseProgressionMetric> =
+fun progressionMetricsFor(trackingType: ExerciseTrackingType): List<ExerciseProgressionMetric> =
     if (trackingType == ExerciseTrackingType.DURATION) {
         listOf(ExerciseProgressionMetric.DURATION)
     } else {
@@ -94,7 +93,7 @@ internal fun progressionMetricsFor(trackingType: ExerciseTrackingType): List<Exe
         )
     }
 
-internal fun exerciseProgressionPoints(
+fun exerciseProgressionPoints(
     sessions: List<WorkoutSession>,
     exerciseId: String,
     metric: ExerciseProgressionMetric,
@@ -120,7 +119,7 @@ internal fun exerciseProgressionPoints(
         )
     }
 
-internal fun progressionInterpretation(
+fun progressionInterpretation(
     metric: ExerciseProgressionMetric,
     points: List<ExerciseProgressionPoint>,
     timeZone: TimeZone,
@@ -174,7 +173,7 @@ private fun percentageInterpretation(
     return "${metric.label} $direction ${formatPercent(abs(percent))}% $span."
 }
 
-internal fun ExerciseProgressionMetric.valueFor(
+fun ExerciseProgressionMetric.valueFor(
     sets: List<RecordedSet>,
     oneRepMax: (Double, Int) -> Double?,
 ): Double? = when (this) {

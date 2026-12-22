@@ -119,10 +119,6 @@ interface WorkoutSessionRepository {
     suspend fun updateExerciseRest(sessionId: String, occurrenceId: Long, seconds: Int): AppResult<WorkoutSession> =
         AppResult.Error(app.kinetic.workout.core.result.DomainError.SessionError.NotFound)
 
-    /** Applies the given groups to an active session's occurrences, then keeps every superset contiguous. */
-    suspend fun updateSupersetGroups(sessionId: String, groupsByOccurrenceId: Map<Long, Int?>): AppResult<WorkoutSession> =
-        AppResult.Error(app.kinetic.workout.core.result.DomainError.SessionError.NotFound)
-
     suspend fun getLastExerciseNotes(exerciseId: String): String?
 
     suspend fun getLastExerciseNotes(exerciseIds: List<String>): Map<String, String?> =

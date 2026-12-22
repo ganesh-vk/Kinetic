@@ -24,9 +24,6 @@ import app.kinetic.workout.domain.model.ExerciseLoad
 import app.kinetic.workout.domain.model.load
 import app.kinetic.workout.domain.model.ProgressionType
 import app.kinetic.workout.domain.model.SetType
-import app.kinetic.workout.domain.model.SupersetPosition
-import app.kinetic.workout.domain.model.supersetPosition
-import app.kinetic.workout.ui.components.SupersetFrame
 import app.kinetic.workout.presentation.template.TemplateEditorScreenModel
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -58,7 +55,6 @@ import com.composables.icons.materialsymbols.outlined.Delete
 import com.composables.icons.materialsymbols.outlined.Drag_indicator
 import com.composables.icons.materialsymbols.outlined.Keyboard_arrow_down
 import com.composables.icons.materialsymbols.outlined.Keyboard_arrow_up
-import com.composables.icons.materialsymbols.outlined.More_vert
 import com.composables.icons.materialsymbols.outlined.Save
 import com.composables.icons.materialsymbols.outlined.Swap_horiz
 import com.composables.icons.materialsymbols.outlined.Timer
@@ -214,41 +210,26 @@ fun TemplateEditorScreen(
                 items = exercises,
                 key = { index, _ -> exerciseKeys[index] }
             ) { index, exerciseInTemplate ->
-                val position = supersetPosition(exercises.map { it.supersetGroup }, index)
-                SupersetFrame(position, itemSpacing = 8.dp) {
-                    TemplateExerciseCard(
-                        exerciseInTemplate = exerciseInTemplate,
-                        index = index,
-                        totalExercises = exercises.size,
-                        showRest = state.restPerTemplate,
-                        onLongPress = onNavigateToExerciseReorder,
-                        onRemove = { screenModel.removeExercise(index) },
-                        onSwap = { screenModel.setShowSwapPickerForIndex(index) },
-                        onMoveUp = { screenModel.moveExerciseUp(index) },
-                        onMoveDown = { screenModel.moveExerciseDown(index) },
-                        onEditRestTimer = { screenModel.setShowRestTimerDialog(index to exerciseInTemplate.restBetweenSets.inWholeSeconds.toInt()) },
-                        onAddSet = { screenModel.addSet(index) },
-                        onRemoveSet = { setIndex -> screenModel.removeSet(index, setIndex) },
-                        onUpdateSetType = { setIndex, setType -> screenModel.updateSetType(index, setIndex, setType) },
-                        onUpdateSetReps = { setIndex, reps -> screenModel.updateSetReps(index, setIndex, reps) },
-                        onUpdateProgressionType = { type -> screenModel.updateProgressionType(index, type) },
-                        onUpdateProgression = { min, max, increment, percentage ->
-                            screenModel.updateProgression(index, min, max, increment, percentage)
-                        },
-                        onSupersetWithNext = if (index < exercises.lastIndex &&
-                            position != SupersetPosition.FIRST && position != SupersetPosition.MIDDLE
-                        ) {
-                            { screenModel.supersetWithNext(index) }
-                        } else {
-                            null
-                        },
-                        onRemoveFromSuperset = if (position != null) {
-                            { screenModel.removeFromSuperset(index) }
-                        } else {
-                            null
-                        },
-                    )
-                }
+                TemplateExerciseCard(
+                    exerciseInTemplate = exerciseInTemplate,
+                    index = index,
+                    totalExercises = exercises.size,
+                    showRest = state.restPerTemplate,
+                    onLongPress = onNavigateToExerciseReorder,
+                    onRemove = { screenModel.removeExercise(index) },
+                    onSwap = { screenModel.setShowSwapPickerForIndex(index) },
+                    onMoveUp = { screenModel.moveExerciseUp(index) },
+                    onMoveDown = { screenModel.moveExerciseDown(index) },
+                    onEditRestTimer = { screenModel.setShowRestTimerDialog(index to exerciseInTemplate.restBetweenSets.inWholeSeconds.toInt()) },
+                    onAddSet = { screenModel.addSet(index) },
+                    onRemoveSet = { setIndex -> screenModel.removeSet(index, setIndex) },
+                    onUpdateSetType = { setIndex, setType -> screenModel.updateSetType(index, setIndex, setType) },
+                    onUpdateSetReps = { setIndex, reps -> screenModel.updateSetReps(index, setIndex, reps) },
+                    onUpdateProgressionType = { type -> screenModel.updateProgressionType(index, type) },
+                    onUpdateProgression = { min, max, increment, percentage ->
+                        screenModel.updateProgression(index, min, max, increment, percentage)
+                    },
+                )
             }
 
             item {
@@ -385,8 +366,6 @@ private fun TemplateExerciseCard(
     onUpdateSetReps: (setIndex: Int, reps: Int?) -> Unit,
     onUpdateProgressionType: (ProgressionType) -> Unit,
     onUpdateProgression: (minReps: Int?, maxReps: Int?, incrementKg: Double?, percentage: Double?) -> Unit,
-    onSupersetWithNext: (() -> Unit)? = null,
-    onRemoveFromSuperset: (() -> Unit)? = null,
 ) {
     KineticCard(
         modifier = Modifier
@@ -471,27 +450,6 @@ private fun TemplateExerciseCard(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
                         )
-                    }
-                    if (onSupersetWithNext != null || onRemoveFromSuperset != null) {
-                        var expanded by remember { mutableStateOf(false) }
-                        Box {
-                            IconButton(onClick = { expanded = true }, modifier = Modifier.size(48.dp)) {
-                                Icon(
-                                    imageVector = MaterialSymbols.Outlined.More_vert,
-                                    contentDescription = "Exercise actions",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                                onSupersetWithNext?.let { join ->
-                                    DropdownMenuItem(text = { Text("Superset with next") }, onClick = { expanded = false; join() })
-                                }
-                                onRemoveFromSuperset?.let { leave ->
-                                    DropdownMenuItem(text = { Text("Remove from superset") }, onClick = { expanded = false; leave() })
-                                }
-                            }
-                        }
                     }
                     IconButton(
                         onClick = onRemove,

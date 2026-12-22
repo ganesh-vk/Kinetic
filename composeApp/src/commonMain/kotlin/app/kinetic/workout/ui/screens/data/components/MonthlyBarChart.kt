@@ -5,6 +5,7 @@ package app.kinetic.workout.ui.screens.data.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -97,6 +98,9 @@ fun MonthlyBarChartSection(
     }
 }
 
+/** One bar: [readout] shows when it is selected and [label] is its spoken form. */
+internal data class ChartBar(val value: Double, val readout: ChartValue, val label: String, val highlighted: Boolean = false)
+
 @Composable
 private fun BarChartCanvas(
     points: List<MonthlyTrendPoint>,
@@ -104,35 +108,64 @@ private fun BarChartCanvas(
     weightUnit: WeightUnit,
     modifier: Modifier = Modifier,
 ) {
-    val values: List<Double> = points.map { pt ->
-        when (selectedMetric) {
-            MonthlyReportMetric.WORKOUTS -> pt.workouts.toDouble()
-            MonthlyReportMetric.DURATION -> ((pt.durationSeconds ?: 0L).toDouble() / 3600.0)
-            MonthlyReportMetric.VOLUME -> if (weightUnit == WeightUnit.LBS) pt.volumeKg * 2.20462 else pt.volumeKg
-            MonthlyReportMetric.SETS -> pt.totalSets.toDouble()
+    val bars = remember(points, selectedMetric, weightUnit) {
+        points.map { pt ->
+            ChartBar(
+                value = when (selectedMetric) {
+                    MonthlyReportMetric.WORKOUTS -> pt.workouts.toDouble()
+                    MonthlyReportMetric.DURATION -> ((pt.durationSeconds ?: 0L).toDouble() / 3600.0)
+                    MonthlyReportMetric.VOLUME -> if (weightUnit == WeightUnit.LBS) pt.volumeKg * 2.20462 else pt.volumeKg
+                    MonthlyReportMetric.SETS -> pt.totalSets.toDouble()
+                },
+                readout = monthlyPointReadout(pt, selectedMetric, weightUnit),
+                label = "${pt.month.label()}: ${monthlyPointValue(pt, selectedMetric, weightUnit)}" + when (selectedMetric) {
+                    MonthlyReportMetric.WORKOUTS -> " workouts"
+                    MonthlyReportMetric.SETS -> " sets"
+                    else -> ""
+                },
+                highlighted = pt.isSelected,
+            )
         }
     }
+    BarChart(
+        bars = bars,
+        axisTick = { formatMonthlyAxisTick(it, selectedMetric) },
+        description = monthlyTrendDescription(points, selectedMetric, weightUnit),
+        modifier = modifier,
+    ) {
+        points.forEach { pt ->
+            Text(
+                text = pt.initial,
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (pt.isSelected) FontWeight.Medium else FontWeight.Normal,
+                color = if (pt.isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
 
-    val maxVal = max(values.maxOrNull() ?: 1.0, 1.0)
-    val ceilMax = computeNiceMax(maxVal)
-
+/** Bars on a zero-based axis with tap-to-inspect values; [axisLabels] fill the row under the plot. */
+@Composable
+internal fun BarChart(
+    bars: List<ChartBar>,
+    axisTick: (Double) -> String,
+    description: String,
+    modifier: Modifier = Modifier,
+    showLatest: Boolean = false,
+    axisLabels: @Composable RowScope.() -> Unit,
+) {
+    val values = remember(bars) { bars.map { it.value } }
+    val ceilMax = computeNiceMax(max(values.maxOrNull() ?: 1.0, 1.0))
     val unselectedBarColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
     val selectedBarColor = MaterialTheme.colorScheme.primary
     val gridColor = DataVisualStyle.grid
-
     val axisWidth = 40.dp * LocalDensity.current.fontScale
     val chartHeight = 130.dp * LocalDensity.current.fontScale
-    var inspectedIndex by remember(points, selectedMetric, weightUnit) { mutableStateOf<Int?>(null) }
-    val labels = points.map {
-        "${it.month.label()}: ${monthlyPointValue(it, selectedMetric, weightUnit)}" + when (selectedMetric) {
-            MonthlyReportMetric.WORKOUTS -> " workouts"
-            MonthlyReportMetric.SETS -> " sets"
-            else -> ""
-        }
-    }
+    var inspectedIndex by remember(bars) { mutableStateOf<Int?>(null) }
     val density = LocalDensity.current
-    ChartSelectedValue(points.map { monthlyPointReadout(it, selectedMetric, weightUnit) }, inspectedIndex,
-        color = selectedBarColor)
+    ChartSelectedValue(remember(bars) { bars.map { it.readout } }, inspectedIndex ?: bars.lastIndex.takeIf { showLatest }, color = selectedBarColor)
     DataChartViewport {
         Column(modifier = modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().height(chartHeight)) {
@@ -141,35 +174,25 @@ private fun BarChartCanvas(
                     verticalArrangement = Arrangement.SpaceBetween,
                     horizontalAlignment = Alignment.End,
                 ) {
-                    Text(
-                        text = formatMonthlyAxisTick(ceilMax, selectedMetric),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.End,
-                    )
-                    Text(
-                        text = formatMonthlyAxisTick(ceilMax / 2.0, selectedMetric),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.End,
-                    )
-                    Text(
-                        text = "0",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.End,
-                    )
+                    listOf(axisTick(ceilMax), axisTick(ceilMax / 2.0), "0").forEach { tick ->
+                        Text(
+                            text = tick,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.End,
+                        )
+                    }
                 }
                 Spacer(Modifier.width(6.dp))
                 androidx.compose.foundation.Canvas(Modifier.weight(1f).height(chartHeight)
-                    .chartPointSelection(labels, inspectedIndex, { inspectedIndex = it },
-                        description = monthlyTrendDescription(points, selectedMetric, weightUnit)) { size ->
+                    .chartPointSelection(remember(bars) { bars.map { it.label } }, inspectedIndex, { inspectedIndex = it },
+                        description = description) { size ->
                         monthlyBarCoordinates(values, size, ceilMax,
                             with(density) { 4.dp.toPx() }, with(density) { 2.dp.toPx() })
                     }) {
                     drawChartGridAndBars(
                         values = values,
-                        points = points,
+                        bars = bars,
                         ceilMax = ceilMax,
                         selectedBarColor = selectedBarColor,
                         unselectedBarColor = unselectedBarColor,
@@ -182,18 +205,8 @@ private fun BarChartCanvas(
             Row(
                 modifier = Modifier.fillMaxWidth().padding(start = axisWidth + 6.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                points.forEach { pt ->
-                    Text(
-                        text = pt.initial,
-                        modifier = Modifier.weight(1f),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (pt.isSelected) FontWeight.Medium else FontWeight.Normal,
-                        color = if (pt.isSelected) selectedBarColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+                content = axisLabels,
+            )
         }
     }
 }
@@ -228,7 +241,7 @@ internal fun monthlyPointReadout(
 
 private fun DrawScope.drawChartGridAndBars(
     values: List<Double>,
-    points: List<MonthlyTrendPoint>,
+    bars: List<ChartBar>,
     ceilMax: Double,
     selectedBarColor: Color,
     unselectedBarColor: Color,
@@ -238,9 +251,9 @@ private fun DrawScope.drawChartGridAndBars(
     val plotWidth = size.width
     val inset = 4.dp.toPx()
     val plotHeight = size.height - 2 * inset
-    val count = points.size
+    val count = bars.size
     val slotWidth = plotWidth / count
-    val barWidth = (slotWidth * 0.55f).coerceIn(8.dp.toPx(), 20.dp.toPx())
+    val barWidth = (slotWidth * 0.55f).coerceIn(4.dp.toPx(), 20.dp.toPx())
     // Horizontal grid lines
     val yZero = inset + plotHeight
     val yHalf = inset + plotHeight / 2f
@@ -258,8 +271,7 @@ private fun DrawScope.drawChartGridAndBars(
         val xLeft = xCenter - barWidth / 2f
         val yBarTop = point.y
 
-        val pt = points[index]
-        val barColor = if (pt.isSelected) selectedBarColor else unselectedBarColor
+        val barColor = if (bars[index].highlighted) selectedBarColor else unselectedBarColor
 
         drawRoundRect(
             color = barColor,
