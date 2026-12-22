@@ -134,6 +134,20 @@ class AssistantSettingsTest {
     }
 
     @Test
+    fun `a saved key never follows the provider to a new address`() = runTest {
+        val http = FakeHttp(UnconfinedTestDispatcher(testScheduler)) { json("""{"data":[]}""") }
+        val settings = fixture(http).settings
+        val models = listOf(ModelOption("m", "M"))
+        val created = settings.saveProvider(null, null, "Mine", "https://one.example/v1", "sk-secret", models).valueOrFail()
+
+        val moved = settings.saveProvider(created.id, null, "Mine", "https://two.example/v1", null, models).valueOrFail()
+        settings.fetchProviderModels(created.id)
+
+        assertFalse(moved.hasApiKey)
+        assertNull(http.requests.single().headers[HttpHeaders.Authorization])
+    }
+
+    @Test
     fun `active model requires the assistant to be enabled and a selection`() = runTest {
         val settings = fixture().settings
 

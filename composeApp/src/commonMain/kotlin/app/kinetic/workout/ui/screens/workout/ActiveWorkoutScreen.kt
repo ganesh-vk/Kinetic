@@ -20,6 +20,7 @@ import app.kinetic.workout.domain.model.*
 import app.kinetic.workout.domain.model.preferences.WeightUnit
 import app.kinetic.workout.presentation.workout.*
 import app.kinetic.workout.ui.components.*
+import app.kinetic.workout.ui.components.DeleteSheet
 import app.kinetic.workout.ui.platform.rememberWorkoutReminderPermissionRequester
 import com.composables.icons.materialsymbols.MaterialSymbols
 import com.composables.icons.materialsymbols.outlined.Timer
@@ -523,18 +524,18 @@ private fun ActiveWorkoutContent(
 
         removeOccurrenceId?.let { id ->
             session.exercises.firstOrNull { it.sessionExerciseId == id }?.let { occurrence ->
-                AlertDialog(
-                    onDismissRequest = { removeOccurrenceId = null },
-                    title = { Text("Remove exercise?") },
-                    text = { Text(if (occurrence.sets.isNotEmpty())
-                        "Remove ${occurrence.exercise.name} and its ${occurrence.sets.size} recorded sets? This cannot be undone."
-                        else "Remove ${occurrence.exercise.name} from this workout?") },
-                    confirmButton = { TextButton(enabled = !state.isBusy, onClick = {
+                DeleteSheet(
+                    title = "Remove exercise?",
+                    item = occurrence.exercise.name,
+                    detail = occurrence.sets.size.takeIf { it > 0 }?.let { if (it == 1) "1 logged set" else "$it logged sets" },
+                    confirmLabel = "Remove",
+                    enabled = !state.isBusy,
+                    onConfirm = {
                         closeKeyboard()
                         screenModel.removeExercise(id)
                         removeOccurrenceId = null
-                    }) { Text("Remove", color = MaterialTheme.colorScheme.error) } },
-                    dismissButton = { TextButton(onClick = { removeOccurrenceId = null }) { Text("Cancel") } },
+                    },
+                    onDismiss = { removeOccurrenceId = null },
                 )
             }
         }

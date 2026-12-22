@@ -62,12 +62,12 @@ class AssistantRoutineToolsTest {
         assertEquals(id, library.preferences.selectedPlanId)
         val card = library.approvals.single()
         assertEquals("Create routine", card.title)
-        assertEquals(listOf(null, "1. Push (existing template)", "2. Back (new template)"), card.preview.map { it.heading })
+        assertEquals(listOf(null, "1. Push", "2. Back"), card.preview.map { it.heading })
         assertEquals(
-            listOf(ApprovalRow("Length", "No end"), ApprovalRow("Deloads", "Every 6 weeks"), ApprovalRow("Becomes your active routine")),
+            listOf(ApprovalRow("Length", "No end"), ApprovalRow("Deloads", "Every 6 weeks"), ApprovalRow("Active", "Yes")),
             card.preview.first().rows,
         )
-        assertEquals("1. Cable Row", card.preview.last().rows.single().label)
+        assertEquals("Cable Row", card.preview.last().rows.single().label)
     }
 
     @Test
@@ -206,7 +206,7 @@ class AssistantRoutineToolsTest {
 
         val card = library.approvals.single()
         assertEquals(ApprovalKind.Destructive, card.kind)
-        assertEquals(ApprovalRow("This is your active routine", "B becomes active"), card.preview.single().rows.first())
+        assertEquals(ApprovalRow("B becomes active"), card.preview.single().rows.first())
         assertEquals(listOf("b"), library.plans.value.map { it.id })
         assertEquals("b", library.preferences.selectedPlanId)
         assertTrue(library.preferences.upNextPlanDayIndices.isEmpty())

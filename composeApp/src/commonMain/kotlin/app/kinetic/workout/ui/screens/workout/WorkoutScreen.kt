@@ -23,6 +23,7 @@ import app.kinetic.workout.domain.model.WorkoutPlan
 import app.kinetic.workout.domain.model.WorkoutPlanProgress
 import app.kinetic.workout.domain.model.WorkoutTemplate
 import app.kinetic.workout.presentation.workout.WorkoutScreenModel
+import app.kinetic.workout.ui.components.DeleteSheet
 import app.kinetic.workout.ui.platform.rememberJsonShare
 import app.kinetic.workout.ui.components.ChoiceBottomSheet
 import app.kinetic.workout.ui.components.ChoiceBottomSheetOption
@@ -251,46 +252,29 @@ fun WorkoutScreen(
 
         dayPendingRemoval?.let { (planId, day) ->
             val workoutName = day.template?.name ?: day.label ?: "Workout ${day.dayNumber}"
-            AlertDialog(
-                onDismissRequest = { dayPendingRemoval = null },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            dayPendingRemoval = null
-                            screenModel.removeDayFromPlan(planId, day)
-                        },
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    ) {
-                        Text("Remove")
-                    }
+            DeleteSheet(
+                title = "Remove from routine?",
+                item = workoutName,
+                detail = day.template?.let { "${it.exercises.size} ex" },
+                confirmLabel = "Remove",
+                onConfirm = {
+                    dayPendingRemoval = null
+                    screenModel.removeDayFromPlan(planId, day)
                 },
-                dismissButton = {
-                    TextButton(onClick = { dayPendingRemoval = null }) { Text("Cancel") }
-                },
-                title = { Text("Remove workout?") },
-                text = { Text("Remove $workoutName from this plan? The workout template will not be deleted.") },
+                onDismiss = { dayPendingRemoval = null },
             )
         }
 
         templatePendingDeletion?.let { template ->
-            AlertDialog(
-                onDismissRequest = { templatePendingDeletion = null },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            templatePendingDeletion = null
-                            screenModel.deleteTemplate(template.id)
-                        },
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    ) {
-                        Text("Delete")
-                    }
+            DeleteSheet(
+                title = "Delete template?",
+                item = template.name,
+                detail = "${template.exercises.size} ex · ${template.exercises.sumOf { it.setTargets.size }} sets",
+                onConfirm = {
+                    templatePendingDeletion = null
+                    screenModel.deleteTemplate(template.id)
                 },
-                dismissButton = {
-                    TextButton(onClick = { templatePendingDeletion = null }) { Text("Cancel") }
-                },
-                title = { Text("Delete template?") },
-                text = { Text("Delete '${template.name}'? This cannot be undone.") },
+                onDismiss = { templatePendingDeletion = null },
             )
         }
 

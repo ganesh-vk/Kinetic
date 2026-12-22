@@ -42,6 +42,7 @@ import app.kinetic.workout.presentation.settings.SettingsUiState
 import app.kinetic.workout.presentation.settings.HevyImportUiState
 import app.kinetic.workout.ui.components.ChoiceBottomSheet
 import app.kinetic.workout.ui.components.ChoiceBottomSheetOption
+import app.kinetic.workout.ui.components.DeleteSheet
 import app.kinetic.workout.ui.components.KineticCard
 import app.kinetic.workout.ui.components.SectionHeader
 import app.kinetic.workout.ui.components.WorkoutReminderDaysDialog
@@ -317,32 +318,15 @@ private fun SettingsContent(
     }
 
     if (showClearConfirm) {
-        AlertDialog(
-            onDismissRequest = { showClearConfirm = false },
-            title = { Text("Clear all data?") },
-            text = {
-                Text(
-                    "This will permanently delete your workouts, body tracking history, custom measurements, " +
-                        "custom/imported exercises, plans, and settings. Built-in measurements and exercises and " +
-                        "default plans/templates will remain. This cannot be undone.",
-                )
+        DeleteSheet(
+            title = "Clear app data?",
+            message = "Workouts, routines, body tracking and settings are deleted. This can't be undone.",
+            confirmLabel = "Clear",
+            onConfirm = {
+                screenModel.clearAllData()
+                showClearConfirm = false
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        screenModel.clearAllData()
-                        showClearConfirm = false
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) {
-                    Text("Delete everything")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearConfirm = false }) {
-                    Text("Cancel")
-                }
-            }
+            onDismiss = { showClearConfirm = false },
         )
     }
 

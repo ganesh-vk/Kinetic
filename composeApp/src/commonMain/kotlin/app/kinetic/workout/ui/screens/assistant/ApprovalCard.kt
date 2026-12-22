@@ -5,22 +5,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -33,6 +28,8 @@ import app.kinetic.workout.assistant.ApprovalKind
 import app.kinetic.workout.assistant.ApprovalRow
 import app.kinetic.workout.assistant.ApprovalSection
 import app.kinetic.workout.assistant.ToolApproval
+import app.kinetic.workout.ui.components.DecisionButtons
+import app.kinetic.workout.ui.components.DeletedItem
 import app.kinetic.workout.ui.components.KineticCard
 import kotlinx.coroutines.delay
 
@@ -40,7 +37,6 @@ import kotlinx.coroutines.delay
 private const val ARM_DELAY_MS = 500L
 
 /** A write waiting for the user. Everything but the buttons scrolls, so they stay reachable at any size. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ApprovalCard(
     approval: ToolApproval,
@@ -48,48 +44,47 @@ internal fun ApprovalCard(
     onDecline: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val destructive = approval.kind == ApprovalKind.Destructive
     var armed by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         delay(ARM_DELAY_MS)
         armed = true
     }
     KineticCard(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
             Column(
                 modifier = Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Column(modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
-                    approval.title?.let { title ->
-                        Text(text = title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                if (destructive) {
                     Text(
-                        text = approval.summary,
-                        style = if (approval.title == null) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium,
+                        text = "${approval.title}?",
+                        style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
-                }
-                approval.preview.forEach { section -> PreviewSection(section) }
-            }
-            FlowRow(
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-            ) {
-                TextButton(onClick = onDecline, enabled = armed, modifier = Modifier.heightIn(min = 48.dp)) { Text("Decline") }
-                if (approval.kind == ApprovalKind.Destructive) {
-                    Button(
-                        onClick = onApprove,
-                        enabled = armed,
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError,
-                        ),
-                    ) { Text("Delete") }
+                    val effects = approval.preview.flatMap { it.rows }.joinToString(" · ") { it.label }
+                    DeletedItem(approval.summary, effects.ifEmpty { null })
                 } else {
-                    Button(onClick = onApprove, enabled = armed, modifier = Modifier.heightIn(min = 48.dp)) { Text("Approve") }
+                    Column(modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+                        approval.title?.let { title ->
+                            Text(text = title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(text = approval.summary, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                    approval.preview.forEach { section -> PreviewSection(section) }
                 }
             }
+            DecisionButtons(
+                confirmLabel = if (destructive) "Delete" else "Approve",
+                dismissLabel = "Decline",
+                onConfirm = onApprove,
+                onDismiss = onDecline,
+                modifier = Modifier.padding(top = 16.dp),
+                destructive = destructive,
+                confirmEnabled = armed,
+                dismissEnabled = armed,
+            )
         }
     }
 }
@@ -109,6 +104,7 @@ private fun PreviewSection(section: ApprovalSection) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PreviewRow(row: ApprovalRow) {
     val detail = row.detail ?: "None"
@@ -117,11 +113,17 @@ private fun PreviewRow(row: ApprovalRow) {
         row.detail != null -> "${row.label}: $detail"
         else -> row.label
     }
-    Column(modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken }) {
-        Text(text = row.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-        val change = row.before?.let { "$it → $detail" } ?: row.detail
-        change?.let {
-            Text(text = it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    val value = row.before?.let { "$it → $detail" } ?: row.detail
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken },
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = row.label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(end = 16.dp),
+        )
+        value?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }

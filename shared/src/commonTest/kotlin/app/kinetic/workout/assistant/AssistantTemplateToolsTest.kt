@@ -72,7 +72,7 @@ class AssistantTemplateToolsTest {
         assertEquals("Create template" to "Upper", card.title to card.summary)
         assertEquals(ApprovalKind.Normal, card.kind)
         val rows = card.preview.single().rows
-        assertEquals(listOf("Description", "1. Bench Press", "2. Cable Row", "3. Plank"), rows.map { it.label })
+        assertEquals(listOf("Description", "Bench Press", "Cable Row", "Plank"), rows.map { it.label })
         assertEquals(
             "1 × 12 warm-up, 2 × 5, 1 set to failure · 200 lb · Rest 180 s · Progression 5–8 reps, then +5 lb · Notes Slow",
             rows[1].detail,
@@ -251,7 +251,7 @@ class AssistantTemplateToolsTest {
         assertEquals(ApprovalKind.Destructive, card.kind)
         assertEquals("Delete template" to "Push", card.title to card.summary)
         assertEquals(
-            listOf(ApprovalRow("Leaves an empty slot in", "PPL"), ApprovalRow("Workout history is kept"), ApprovalRow("This can't be undone")),
+            listOf(ApprovalRow("Leaves an empty slot in PPL")),
             card.preview.single().rows,
         )
         assertTrue(library.templates.value.isEmpty())

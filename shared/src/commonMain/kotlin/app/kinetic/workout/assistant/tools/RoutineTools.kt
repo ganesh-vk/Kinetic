@@ -125,11 +125,10 @@ internal class RoutineTools(
             plan.description?.let { ApprovalRow("Description", it) },
             ApprovalRow("Length", schedule.length),
             ApprovalRow("Deloads", schedule.deloads),
-            if (becomesActive) ApprovalRow("Becomes your active routine") else null,
+            if (becomesActive) ApprovalRow("Active", "Yes") else null,
         )
         val sections = templates.mapIndexed { index, template ->
-            val origin = if (template.id in newIds) "new template" else "existing template"
-            template.previewSection(unit, heading = "${index + 1}. ${template.name} ($origin)")
+            template.previewSection(unit, heading = "${index + 1}. ${template.name}")
         }
         return PreparedWrite("Create routine", name, listOf(ApprovalSection(rows = facts)) + sections, basedOn = templates.map { it.name }) { generation ->
             plans.create(plan, newTemplates).toToolResult("create the routine") {
@@ -211,12 +210,9 @@ internal class RoutineTools(
         val rows = listOfNotNull(
             when {
                 active?.id != plan.id -> null
-                next == null -> ApprovalRow("This is your active routine", "You will have no active routine")
-                else -> ApprovalRow("This is your active routine", "${next.name} becomes active")
+                next == null -> ApprovalRow("Leaves you without an active routine")
+                else -> ApprovalRow("${next.name} becomes active")
             },
-            ApprovalRow("Its templates are kept"),
-            ApprovalRow("Workout history is kept"),
-            ApprovalRow("This can't be undone"),
         )
         val sections = listOf(ApprovalSection(rows = rows))
         return PreparedWrite("Delete routine", plan.name, sections, ApprovalKind.Destructive, plan.id to plan.version) { generation ->

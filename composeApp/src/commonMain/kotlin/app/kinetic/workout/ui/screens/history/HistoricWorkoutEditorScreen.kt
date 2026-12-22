@@ -32,6 +32,8 @@ import com.composables.icons.materialsymbols.outlined.Close
 import com.composables.icons.materialsymbols.outlined.Drag_indicator
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import app.kinetic.workout.ui.components.DeleteSheet
+import app.kinetic.workout.ui.screens.home.formatDate as formatHistoryDate
 
 @Composable
 fun HistoricWorkoutEditorScreen(
@@ -193,26 +195,15 @@ private fun HistoricWorkoutContent(
     }
 
     if (showDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Delete workout?") },
-            text = { Text("This workout will be permanently deleted.") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showDeleteDialog = false
-                        screenModel.deleteSession()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) {
-                    Text("Delete")
-                }
+        DeleteSheet(
+            title = "Delete workout?",
+            item = session.name,
+            detail = formatHistoryDate(session.startedAt),
+            onConfirm = {
+                showDeleteDialog = false
+                screenModel.deleteSession()
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) {
-                    Text("Cancel")
-                }
-            }
+            onDismiss = { showDeleteDialog = false },
         )
     }
 

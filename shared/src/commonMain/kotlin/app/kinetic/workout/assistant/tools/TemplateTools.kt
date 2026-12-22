@@ -183,9 +183,7 @@ internal class TemplateTools(
         val template = existing(args)
         val usedIn = plans.getAll().first().filter { plan -> plan.days.any { it.template?.id == template.id } }
         val rows = listOfNotNull(
-            if (usedIn.isEmpty()) null else ApprovalRow("Leaves an empty slot in", usedIn.joinToString { it.name }),
-            ApprovalRow("Workout history is kept"),
-            ApprovalRow("This can't be undone"),
+            if (usedIn.isEmpty()) null else ApprovalRow("Leaves an empty slot in ${usedIn.joinToString { it.name }}"),
         )
         return PreparedWrite("Delete template", template.name, listOf(ApprovalSection(rows = rows)), ApprovalKind.Destructive, template) {
             templates.delete(template.id).toToolResult("delete the template") { toolResult { put("deleted", true) } }
@@ -216,7 +214,7 @@ internal class TemplateTools(
 internal fun WorkoutTemplate.previewSection(unit: WeightUnit, heading: String?): ApprovalSection = ApprovalSection(
     heading = heading,
     rows = listOfNotNull(description?.let { ApprovalRow("Description", it) }) +
-        exercises.mapIndexed { index, item -> ApprovalRow("${index + 1}. ${item.exercise.name}", item.describeLine(unit)) },
+        exercises.map { item -> ApprovalRow(item.exercise.name, item.describeLine(unit)) },
 )
 
 /** Only what differs between [old] and [new]. */
