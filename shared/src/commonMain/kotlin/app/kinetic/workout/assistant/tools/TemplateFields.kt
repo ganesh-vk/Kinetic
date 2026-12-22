@@ -1,5 +1,6 @@
 package app.kinetic.workout.assistant.tools
 
+import app.kinetic.workout.assistant.ExercisePreview
 import app.kinetic.workout.core.display.displayWeightToKg
 import app.kinetic.workout.core.display.kgToDisplay
 import app.kinetic.workout.domain.model.Exercise
@@ -176,8 +177,29 @@ internal fun ExerciseInTemplate.describeLine(unit: WeightUnit): String =
         value?.let { if (field == "Sets" || field == "Weight") it else "$field $it" }
     }.joinToString(" · ")
 
+/** Names the sets by their one run of normal sets, or by the number of working sets when they differ and [ExercisePreview.extra] lists them. */
+internal fun ExerciseInTemplate.exercisePreview(unit: WeightUnit): ExercisePreview {
+    val runs = setRuns()
+    val (warmups, working) = runs.partition { (set, _) -> set.setType == SetType.Warmup }
+    val main = working.singleOrNull()?.takeIf { (set, _) -> set.setType == SetType.Normal && runs.last() == working.last() }
+    val fields = describe(unit)
+    return ExercisePreview(
+        name = exercise.name,
+        sets = main?.let(::runLabel) ?: setCount(working.sumOf { (_, count) -> count }),
+        restSeconds = restBetweenSets.inWholeSeconds,
+        extra = listOfNotNull(
+            (if (main != null) warmups else runs).joinToString(transform = ::runLabel).ifEmpty { null },
+            fields["Weight"],
+            fields["Progression"]?.let { "Progression $it" },
+            fields["Notes"],
+        ).joinToString(" · ").ifEmpty { null },
+    )
+}
+
 /** Runs of equal sets, e.g. "1 × 12 warm-up, 3 × 8". */
-private fun ExerciseInTemplate.setSummary(): String {
+private fun ExerciseInTemplate.setSummary(): String = setRuns().joinToString(transform = ::runLabel)
+
+private fun ExerciseInTemplate.setRuns(): List<Pair<TemplateSetTarget, Int>> {
     val runs = mutableListOf<Pair<TemplateSetTarget, Int>>()
     setTargets.forEach { set ->
         val last = runs.lastOrNull()
@@ -187,18 +209,23 @@ private fun ExerciseInTemplate.setSummary(): String {
             runs += set to 1
         }
     }
-    return runs.joinToString { (set, count) ->
-        val amount = set.targetReps?.let { "$count × $it" } ?: if (count == 1) "1 set" else "$count sets"
-        val type = when (set.setType) {
-            SetType.Normal -> ""
-            SetType.Warmup -> " warm-up"
-            SetType.Drop -> " drop"
-            SetType.Failure -> " to failure"
-            SetType.PR -> " PR"
-        }
-        amount + type
-    }
+    return runs
 }
+
+private fun runLabel(run: Pair<TemplateSetTarget, Int>): String {
+    val (set, count) = run
+    val amount = set.targetReps?.let { "$count × $it" } ?: setCount(count)
+    val type = when (set.setType) {
+        SetType.Normal -> ""
+        SetType.Warmup -> " warm-up"
+        SetType.Drop -> " drop"
+        SetType.Failure -> " to failure"
+        SetType.PR -> " PR"
+    }
+    return amount + type
+}
+
+private fun setCount(count: Int): String = if (count == 1) "1 set" else "$count sets"
 
 private fun ExerciseInTemplate.progressionSummary(unit: WeightUnit): String? {
     val step = progressionIncrementKg?.let { "${it.kgToDisplay(unit)} ${unit.label()}" }

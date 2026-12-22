@@ -2,14 +2,17 @@ package app.kinetic.workout.assistant
 
 import app.kinetic.workout.application.PlannedWorkout
 import app.kinetic.workout.domain.model.ExerciseInTemplate
+import app.kinetic.workout.domain.model.MuscleGroup
 import app.kinetic.workout.domain.model.WorkoutPlan
 import app.kinetic.workout.domain.model.WorkoutPlanDay
 import app.kinetic.workout.domain.model.WorkoutTemplate
+import app.kinetic.workout.domain.model.preferences.WeightUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.JsonObject
@@ -62,12 +65,60 @@ class AssistantRoutineToolsTest {
         assertEquals(id, library.preferences.selectedPlanId)
         val card = library.approvals.single()
         assertEquals("Create routine", card.title)
-        assertEquals(listOf(null, "1. Push", "2. Back"), card.preview.map { it.heading })
-        assertEquals(
-            listOf(ApprovalRow("Length", "No end"), ApprovalRow("Deloads", "Every 6 weeks"), ApprovalRow("Active", "Yes")),
-            card.preview.first().rows,
+        val routine = requireNotNull(card.routine)
+        assertEquals(listOf("Push", "Back"), routine.workouts.map { it.name })
+        assertEquals(RoutinePreview(null, null, emptySet(), 6, becomesActive = true, workouts = routine.workouts), routine)
+        assertEquals(ExercisePreview("Cable Row", "4 × 10", 90, extra = null), routine.workouts.last().exercises.single())
+    }
+
+    @Test
+    fun `create previews every field of its workouts`() = runTest {
+        val pounds = AssistantLibrary(WeightUnit.LBS)
+        pounds.exercises.value += listOf(
+            BENCH.copy(id = "fly", name = "Fly", primaryMuscleGroup = MuscleGroup.CHEST, secondaryMuscleGroups = setOf(MuscleGroup.SHOULDERS)),
+            BENCH.copy(id = "press", name = "Press", primaryMuscleGroup = MuscleGroup.SHOULDERS),
         )
-        assertEquals("Cable Row", card.preview.last().rows.single().label)
+        pounds.call(
+            "create_routine",
+            """{"name":"New","description":"Block","weeks":12,"deload_weeks":[8,4],"workouts":[{"new_template":{"name":"Upper","description":"Heavy","exercises":[
+              {"exercise_id":"fly","set_list":[{"type":"warmup","reps":12},{"reps":5},{"reps":5}],"weight":200,"rest_seconds":180,"notes":"Slow",
+               "progression":{"type":"double","min_reps":5,"max_reps":8,"step":5}},
+              {"exercise_id":"press","set_list":[{"type":"warmup"},{"reps":8},{"reps":6},{"reps":6,"type":"drop"}]},
+              {"exercise_id":"plank","sets":1,"notes":"45 s"}]}}]}""",
+        )
+
+        val expected = WorkoutPreview(
+            name = "Upper",
+            description = "Heavy",
+            muscleSets = mapOf(MuscleGroup.CHEST to 2, MuscleGroup.SHOULDERS to 3),
+            heatScores = mapOf(MuscleGroup.CHEST to 2.0, MuscleGroup.SHOULDERS to 4.0),
+            exercises = listOf(
+                ExercisePreview("Fly", "2 × 5", 180, "1 × 12 warm-up · 200 lb · Progression 5–8 reps, then +5 lb · Slow"),
+                ExercisePreview("Press", "3 sets", 90, "1 set warm-up, 1 × 8, 1 × 6, 1 × 6 drop"),
+                ExercisePreview("Plank", "1 set", 90, "45 s"),
+            ),
+        )
+        // Without another routine, the new one becomes active unasked.
+        assertEquals(RoutinePreview("Block", 12, setOf(4, 8), null, becomesActive = true, workouts = listOf(expected)), pounds.approvals.single().routine)
+    }
+
+    @Test
+    fun `a template edited after the create card stops the save`() = runTest {
+        val bench = push.exercises.single()
+        val edits = listOf(
+            push.copy(exercises = listOf(bench.copy(restBetweenSets = 45.seconds))),
+            push.copy(exercises = listOf(bench.copy(exercise = BENCH.copy(primaryMuscleGroup = MuscleGroup.CHEST)))),
+        )
+        for (edited in edits) {
+            library.templates.value = listOf(push)
+            val result = library.call("create_routine", """{"name":"B","workouts":[{"template_id":"push"}]}""") {
+                library.templates.value = listOf(edited)
+                true
+            }
+
+            assertTrue("nothing was saved" in result.error())
+            assertEquals(listOf(ppl), library.plans.value)
+        }
     }
 
     @Test
@@ -83,6 +134,7 @@ class AssistantRoutineToolsTest {
 
         assertEquals("ppl", library.preferences.selectedPlanId)
         assertEquals(8, library.plans.value.last().durationWeeks)
+        assertEquals(8 to false, library.approvals.single().routine?.let { it.weeks to it.becomesActive })
     }
 
     @Test

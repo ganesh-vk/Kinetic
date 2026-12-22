@@ -4,10 +4,14 @@ import app.kinetic.workout.application.UserDataWriteCoordinator
 import app.kinetic.workout.assistant.ApprovalKind
 import app.kinetic.workout.assistant.ApprovalRow
 import app.kinetic.workout.assistant.ApprovalSection
+import app.kinetic.workout.assistant.WorkoutPreview
 import app.kinetic.workout.core.result.AppResult
+import app.kinetic.workout.domain.bodyHeatScores
 import app.kinetic.workout.domain.model.ExerciseInTemplate
+import app.kinetic.workout.domain.model.SetType
 import app.kinetic.workout.domain.model.WorkoutTemplate
 import app.kinetic.workout.domain.model.preferences.WeightUnit
+import app.kinetic.workout.domain.primaryMuscleSetCounts
 import app.kinetic.workout.domain.usecase.ExerciseUseCases
 import app.kinetic.workout.domain.usecase.PlanUseCases
 import app.kinetic.workout.domain.usecase.TemplateUseCases
@@ -133,7 +137,7 @@ internal class TemplateTools(
     private suspend fun create(args: ToolArgs): PreparedWrite {
         val unit = user.weightUnit()
         val template = newTemplate(args, unit)
-        return PreparedWrite("Create template", template.name, listOf(template.previewSection(unit, heading = null))) {
+        return PreparedWrite("Create template", template.name, listOf(template.previewSection(unit))) {
             templates.create(template).toToolResult("create the template") { toolResult { put("template_id", template.id) } }
         }
     }
@@ -208,11 +212,21 @@ internal class TemplateTools(
 }
 
 /** The full proposed template, one row per exercise. */
-internal fun WorkoutTemplate.previewSection(unit: WeightUnit, heading: String?): ApprovalSection = ApprovalSection(
-    heading = heading,
+private fun WorkoutTemplate.previewSection(unit: WeightUnit): ApprovalSection = ApprovalSection(
     rows = listOfNotNull(description?.let { ApprovalRow("Description", it) }) +
         exercises.map { item -> ApprovalRow(item.exercise.name, item.describeLine(unit)) },
 )
+
+internal fun WorkoutTemplate.workoutPreview(unit: WeightUnit): WorkoutPreview {
+    val workingSets = exercises.map { item -> item.exercise to item.setTargets.count { it.setType != SetType.Warmup } }
+    return WorkoutPreview(
+        name = name,
+        description = description,
+        muscleSets = primaryMuscleSetCounts(workingSets),
+        heatScores = bodyHeatScores(workingSets),
+        exercises = exercises.map { it.exercisePreview(unit) },
+    )
+}
 
 /** Only what differs between [old] and [new]. */
 private fun changeRows(

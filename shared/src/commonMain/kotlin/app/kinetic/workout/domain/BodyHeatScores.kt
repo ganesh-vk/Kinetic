@@ -26,11 +26,12 @@ fun bodyHeatScores(workingSets: List<Pair<Exercise, Int>>): Map<MuscleGroup, Dou
 }
 
 fun calculatePrimaryMuscleSetCounts(session: WorkoutSession): Map<MuscleGroup, Int> =
-    session.exercises
-        .mapNotNull { exercise ->
-            val setCount = exercise.sets.count { it.setType != SetType.Warmup }
-            exercise.exercise.primaryMuscleGroup?.let { it to setCount }
-        }
+    primaryMuscleSetCounts(session.exercises.map { entry -> entry.exercise to entry.sets.count { it.setType != SetType.Warmup } })
+
+/** Working sets by primary muscle only, from exercises and their working-set counts. */
+fun primaryMuscleSetCounts(workingSets: List<Pair<Exercise, Int>>): Map<MuscleGroup, Int> =
+    workingSets
+        .mapNotNull { (exercise, setCount) -> exercise.primaryMuscleGroup?.let { it to setCount } }
         .filter { (_, setCount) -> setCount > 0 }
         .groupingBy { it.first }
         .fold(0) { total, (_, setCount) -> total + setCount }

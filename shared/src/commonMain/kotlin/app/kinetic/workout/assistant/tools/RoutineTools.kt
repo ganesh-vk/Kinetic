@@ -6,6 +6,7 @@ import app.kinetic.workout.application.movePlanProgress
 import app.kinetic.workout.assistant.ApprovalKind
 import app.kinetic.workout.assistant.ApprovalRow
 import app.kinetic.workout.assistant.ApprovalSection
+import app.kinetic.workout.assistant.RoutinePreview
 import app.kinetic.workout.core.result.AppResult
 import app.kinetic.workout.domain.model.DEFAULT_PLAN_DURATION_WEEKS
 import app.kinetic.workout.domain.model.WorkoutPlan
@@ -121,16 +122,15 @@ internal class RoutineTools(
             createdAt = now,
             updatedAt = now,
         ).with(schedule)
-        val facts = listOfNotNull(
-            plan.description?.let { ApprovalRow("Description", it) },
-            ApprovalRow("Length", schedule.length),
-            ApprovalRow("Deloads", schedule.deloads),
-            if (becomesActive) ApprovalRow("Active", "Yes") else null,
+        val preview = RoutinePreview(
+            description = plan.description,
+            weeks = schedule.weeks,
+            deloadWeeks = schedule.deloadWeeks,
+            deloadEveryWeeks = schedule.deloadEvery,
+            becomesActive = becomesActive,
+            workouts = templates.map { it.workoutPreview(unit) },
         )
-        val sections = templates.mapIndexed { index, template ->
-            template.previewSection(unit, heading = "${index + 1}. ${template.name}")
-        }
-        return PreparedWrite("Create routine", name, listOf(ApprovalSection(rows = facts)) + sections, basedOn = templates.map { it.name }) { generation ->
+        return PreparedWrite("Create routine", name, emptyList(), basedOn = templates - newTemplates.toSet(), routine = preview) { generation ->
             plans.create(plan, newTemplates).toToolResult("create the routine") {
                 val activated = becomesActive && select(plan.id, generation) is AppResult.Success
                 toolResult {

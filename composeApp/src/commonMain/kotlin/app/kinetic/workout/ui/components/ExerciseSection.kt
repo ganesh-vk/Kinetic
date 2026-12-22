@@ -1572,7 +1572,7 @@ private fun SetTableHeader(
 
 private const val SECONDS_PER_MINUTE = 60L
 
-private fun formatRestPillDuration(seconds: Long): String {
+internal fun formatRestPillDuration(seconds: Long): String {
     val safe = seconds.coerceAtLeast(0L)
     val minutes = safe / SECONDS_PER_MINUTE
     val remaining = safe % SECONDS_PER_MINUTE

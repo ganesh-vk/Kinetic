@@ -2,6 +2,7 @@ package app.kinetic.workout.assistant.tools
 
 import app.kinetic.workout.assistant.ApprovalKind
 import app.kinetic.workout.assistant.ApprovalSection
+import app.kinetic.workout.assistant.RoutinePreview
 import app.kinetic.workout.assistant.ToolApproval
 import app.kinetic.workout.assistant.ToolCall
 import app.kinetic.workout.assistant.model.ToolSpec
@@ -45,6 +46,7 @@ internal sealed interface ToolAction {
         val title: String? = null,
         val kind: ApprovalKind = ApprovalKind.Normal,
         val preview: List<ApprovalSection> = emptyList(),
+        val routine: RoutinePreview? = null,
         val commit: suspend () -> String,
     ) : ToolAction
 }
@@ -79,7 +81,7 @@ internal class AssistantTools(tools: List<AssistantTool>) {
             when (val action = tool.run(ToolArgs(arguments))) {
                 is ToolAction.Done -> action.output
                 is ToolAction.NeedsApproval ->
-                    if (approve(ToolApproval(call.name, action.summary, action.title, action.kind, action.preview))) {
+                    if (approve(ToolApproval(call.name, action.summary, action.title, action.kind, action.preview, action.routine))) {
                         // Once approved, a write finishes whole even if the run is stopped during it.
                         withContext(NonCancellable) { action.commit() }
                     } else {
