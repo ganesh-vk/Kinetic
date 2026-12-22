@@ -238,7 +238,7 @@ class AssistantTemplateToolsTest {
     }
 
     @Test
-    fun `deleting states which routines lose the workout and that history stays`() = runTest {
+    fun `deleting names only the template and clears its routine slot`() = runTest {
         library.templates.value = listOf(push)
         library.plans.value = listOf(
             WorkoutPlan("ppl", "PPL", days = listOf(WorkoutPlanDay(1, template = push)), createdAt = EPOCH, updatedAt = EPOCH),
@@ -250,10 +250,7 @@ class AssistantTemplateToolsTest {
         val card = library.approvals.single()
         assertEquals(ApprovalKind.Destructive, card.kind)
         assertEquals("Delete template" to "Push", card.title to card.summary)
-        assertEquals(
-            listOf(ApprovalRow("Leaves an empty slot in PPL")),
-            card.preview.single().rows,
-        )
+        assertTrue(card.preview.isEmpty())
         assertTrue(library.templates.value.isEmpty())
         assertNull(library.plans.value.first().days.single().template)
     }

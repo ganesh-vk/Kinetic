@@ -181,11 +181,8 @@ internal class TemplateTools(
 
     private suspend fun delete(args: ToolArgs): PreparedWrite {
         val template = existing(args)
-        val usedIn = plans.getAll().first().filter { plan -> plan.days.any { it.template?.id == template.id } }
-        val rows = listOfNotNull(
-            if (usedIn.isEmpty()) null else ApprovalRow("Leaves an empty slot in ${usedIn.joinToString { it.name }}"),
-        )
-        return PreparedWrite("Delete template", template.name, listOf(ApprovalSection(rows = rows)), ApprovalKind.Destructive, template) {
+        val usedIn = plans.getAll().first().filter { plan -> plan.days.any { it.template?.id == template.id } }.map { it.id }
+        return PreparedWrite("Delete template", template.name, emptyList(), ApprovalKind.Destructive, basedOn = template to usedIn) {
             templates.delete(template.id).toToolResult("delete the template") { toolResult { put("deleted", true) } }
         }
     }
